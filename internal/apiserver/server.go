@@ -5,14 +5,16 @@ import (
 	"net/http"
 
 	"github.com/nasifhossain/job-scheduler/internal/store/postgres"
+	"github.com/nasifhossain/job-scheduler/internal/store/redisstore"
 )
 
 type Server struct {
 	store *postgres.Store
+	queue *redisstore.Queue
 }
 
-func New(store *postgres.Store) *Server {
-	return &Server{store: store}
+func New(store *postgres.Store, queue *redisstore.Queue) *Server {
+	return &Server{store: store, queue: queue}
 }
 
 // Routes registers job/task endpoints on the given mux.

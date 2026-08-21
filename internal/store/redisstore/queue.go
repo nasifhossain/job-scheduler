@@ -1,0 +1,76 @@
+// Package redisstore holds the fast, rebuildable scheduling state — the
+// ready queue today, leases and heartbeats in later milestones. Postgres
+// stays authoritative; every key here must be reconstructible from it.
+package redisstore
+
+import (
+	"context"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+)
+
+// readyKey is a single global sorted set for all ready tasks, scored by a
+// composite of priority and enqueue time — see Score for the ordering.
+const readyKey = "ready"
+
+type Queue struct {
+	client *redis.Client
+}
+
+func New(ctx context.Context, addr string) (*Queue, error) {
+	client := redis.NewClient(&redis.Options{Addr: addr})
+	if err := client.Ping(ctx).Err(); err != nil {
+		return nil, err
+	}
+	return &Queue{client: client}, nil
+}
+
+func (q *Queue) Close() error {
+	return q.client.Close()
+}
+
+// Score ranks higher-priority tasks first, and older tasks first within the
+// same priority — the highest-priority, oldest-enqueued task always sorts lowest.
+func Score(priority int16, enqueuedAt time.Time) float64 {
+	if priority < 0 {
+		priority = 0
+	}
+	if priority > 100 {
+		priority = 100
+	}
+	return float64(100-priority)*1e13 + float64(enqueuedAt.UnixMilli())
+}
+
+// EnqueueReady adds a task to the ready queue. Call it whenever a task
+// transitions into READY, whether at job submission or after a dependency completes.
+func (q *Queue) EnqueueReady(ctx context.Context, taskID string, priority int16) error {
+	return q.client.ZAdd(ctx, readyKey, redis.Z{
+		Score:  Score(priority, time.Now()),
+		Member: taskID,
+	}).Err()
+}
+
+// RemoveReady drops a task from the ready queue, e.g. once it has been assigned.
+func (q *Queue) RemoveReady(ctx context.Context, taskID string) error {
+	return q.client.ZRem(ctx, readyKey, taskID).Err()
+}
+
+// PopReady removes and returns the highest-priority, oldest-enqueued ready
+// task ID, or ("", false) if the queue is empty.
+func (q *Queue) PopReady(ctx context.Context) (string, bool, error) {
+	res, err := q.client.ZPopMin(ctx, readyKey, 1).Result()
+	if err != nil {
+		return "", false, err
+	}
+	if len(res) == 0 {
+		return "", false, nil
+	}
+	taskID, _ := res[0].Member.(string)
+	return taskID, true, nil
+}
+
+// ReadyLen reports how many tasks are currently ready and unassigned.
+func (q *Queue) ReadyLen(ctx context.Context) (int64, error) {
+	return q.client.ZCard(ctx, readyKey).Result()
+}

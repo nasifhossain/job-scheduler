@@ -12,10 +12,11 @@ var ErrNotFound = errors.New("not found")
 
 // CreateJob persists a job and its tasks/dependencies in one transaction.
 // Tasks with no dependencies start READY; everything else starts PENDING.
-func (s *Store) CreateJob(ctx context.Context, name string, submittedBy string, specJSON []byte, tasks []TaskInput) (string, error) {
+// It returns the created tasks so the caller can enqueue the READY ones.
+func (s *Store) CreateJob(ctx context.Context, name string, submittedBy string, specJSON []byte, tasks []TaskInput) (string, []Task, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer tx.Rollback(ctx)
 
@@ -30,11 +31,12 @@ func (s *Store) CreateJob(ctx context.Context, name string, submittedBy string, 
 		RETURNING id
 	`, name, submittedByArg, specJSON).Scan(&jobID)
 	if err != nil {
-		return "", fmt.Errorf("insert job: %w", err)
+		return "", nil, fmt.Errorf("insert job: %w", err)
 	}
 
 	taskIDs := make(map[string]string, len(tasks))
-	for _, t := range tasks {
+	created := make([]Task, len(tasks))
+	for i, t := range tasks {
 		status := "PENDING"
 		if len(t.DependsOn) == 0 {
 			status = "READY"
@@ -46,9 +48,23 @@ func (s *Store) CreateJob(ctx context.Context, name string, submittedBy string, 
 			RETURNING id
 		`, jobID, t.TaskKey, t.Command, status, t.Priority, t.CPUMillis, t.MemoryMB, t.GPUUnits, t.TimeoutSec, t.MaxRetries).Scan(&taskID)
 		if err != nil {
-			return "", fmt.Errorf("insert task %q: %w", t.TaskKey, err)
+			return "", nil, fmt.Errorf("insert task %q: %w", t.TaskKey, err)
 		}
 		taskIDs[t.TaskKey] = taskID
+		created[i] = Task{
+			ID:         taskID,
+			JobID:      jobID,
+			TaskKey:    t.TaskKey,
+			Command:    t.Command,
+			Status:     status,
+			Priority:   t.Priority,
+			CPUMillis:  t.CPUMillis,
+			MemoryMB:   t.MemoryMB,
+			GPUUnits:   t.GPUUnits,
+			TimeoutSec: t.TimeoutSec,
+			MaxRetries: t.MaxRetries,
+			DependsOn:  t.DependsOn,
+		}
 	}
 
 	for _, t := range tasks {
@@ -57,15 +73,15 @@ func (s *Store) CreateJob(ctx context.Context, name string, submittedBy string, 
 				INSERT INTO task_dependencies (task_id, depends_on) VALUES ($1, $2)
 			`, taskIDs[t.TaskKey], taskIDs[dep])
 			if err != nil {
-				return "", fmt.Errorf("insert dependency %q->%q: %w", t.TaskKey, dep, err)
+				return "", nil, fmt.Errorf("insert dependency %q->%q: %w", t.TaskKey, dep, err)
 			}
 		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return jobID, nil
+	return jobID, created, nil
 }
 
 func (s *Store) GetJob(ctx context.Context, jobID string) (*Job, error) {

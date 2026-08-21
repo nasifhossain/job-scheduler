@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -74,10 +75,22 @@ func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	jobID, err := s.store.CreateJob(r.Context(), req.Name, req.SubmittedBy, body, inputs)
+	jobID, created, err := s.store.CreateJob(r.Context(), req.Name, req.SubmittedBy, body, inputs)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create job: "+err.Error())
 		return
+	}
+
+	for _, t := range created {
+		if t.Status != "READY" {
+			continue
+		}
+		if err := s.queue.EnqueueReady(r.Context(), t.ID, t.Priority); err != nil {
+			// Postgres is the source of truth and the task is already durably
+			// READY; a rebuild pass can recover a missed enqueue later, so this
+			// is logged rather than failing the request.
+			log.Printf("enqueue task %s: %v", t.ID, err)
+		}
 	}
 
 	job, err := s.store.GetJob(r.Context(), jobID)
