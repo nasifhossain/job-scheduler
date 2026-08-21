@@ -1,0 +1,5 @@
+DROP TABLE IF EXISTS task_attempts;
+DROP TABLE IF EXISTS task_dependencies;
+DROP TABLE IF EXISTS tasks;
+DROP TABLE IF EXISTS jobs;
+DROP TABLE IF EXISTS workers;
