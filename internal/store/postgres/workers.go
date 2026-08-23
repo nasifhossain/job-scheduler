@@ -19,3 +19,13 @@ func (s *Store) TouchHeartbeat(ctx context.Context, workerID string) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE workers SET last_heartbeat = now() WHERE id = $1`, workerID)
 	return err
 }
+
+// GetWorkerCapacity returns a worker's declared total capacity, as recorded
+// at RegisterWorker time. Used when a worker opens its AssignTask stream, to
+// seed the in-memory available-capacity tracking used for placement.
+func (s *Store) GetWorkerCapacity(ctx context.Context, workerID string) (cpu, mem, gpu int32, err error) {
+	err = s.Pool.QueryRow(ctx, `
+		SELECT cpu_millis_total, memory_mb_total, gpu_units_total FROM workers WHERE id = $1
+	`, workerID).Scan(&cpu, &mem, &gpu)
+	return
+}

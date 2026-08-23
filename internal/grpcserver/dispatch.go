@@ -9,41 +9,74 @@ import (
 	"github.com/nasifhossain/job-scheduler/internal/store/redisstore"
 )
 
-// pickWorker returns the next worker channel in round-robin order, or false
-// if no worker is currently connected. Placement is first-fit-by-rotation —
-// resource-aware scoring is Milestone 5.
-func (s *Server) pickWorker() (string, chan *schedulerpb.TaskAssignment, bool) {
+// pickWorker returns a connected worker with enough available capacity for
+// the given requirement, preferring the least-leftover-capacity fit
+// (best-fit) to reduce fragmentation — packing tightly rather than spreading
+// evenly, which would starve larger tasks. Selection and the capacity
+// decrement happen atomically under the same lock, since two concurrent
+// Dispatch calls choosing the same worker's headroom is exactly the race
+// this exists to prevent.
+func (s *Server) pickWorker(cpu, mem, gpu int32) *workerConn {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if len(s.order) == 0 {
-		return "", nil, false
+	var best *workerConn
+	var bestSlack int64
+	for _, w := range s.workers {
+		if w.cpuAvail < cpu || w.memAvail < mem || w.gpuAvail < gpu {
+			continue
+		}
+		slack := int64(w.cpuAvail-cpu) + int64(w.memAvail-mem) + int64(w.gpuAvail-gpu)
+		if best == nil || slack < bestSlack {
+			best = w
+			bestSlack = slack
+		}
 	}
-	s.next = s.next % len(s.order)
-	workerID := s.order[s.next]
-	s.next++
-	return workerID, s.workers[workerID], true
+	if best != nil {
+		best.cpuAvail -= cpu
+		best.memAvail -= mem
+		best.gpuAvail -= gpu
+	}
+	return best
 }
 
-// Dispatch loads a ready task and hands it to the next available worker. If
-// no worker is connected, the task is pushed back onto the ready queue so
-// the next poll retries it.
+// releaseCapacity restores a worker's capacity once a task it was running
+// leaves RUNNING (completed, failed, or recovered as lost), clamped to the
+// worker's total so a bookkeeping error can't drift capacity upward forever.
+func (s *Server) releaseCapacity(workerID string, cpu, mem, gpu int32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w, ok := s.workers[workerID]
+	if !ok {
+		return // worker disconnected; nothing to restore capacity on
+	}
+	w.cpuAvail = min(w.cpuAvail+cpu, w.cpuTotal)
+	w.memAvail = min(w.memAvail+mem, w.memTotal)
+	w.gpuAvail = min(w.gpuAvail+gpu, w.gpuTotal)
+}
+
+// Dispatch loads a ready task and hands it to a worker with enough available
+// capacity. If none qualifies right now — nobody connected, or everyone's
+// full — the task is pushed back onto the ready queue so the next poll
+// retries it.
 func (s *Server) Dispatch(ctx context.Context, taskID string) error {
 	task, err := s.store.GetTaskByID(ctx, taskID)
 	if err != nil {
 		return fmt.Errorf("load task %s: %w", taskID, err)
 	}
 
-	workerID, ch, ok := s.pickWorker()
-	if !ok {
+	w := s.pickWorker(task.CPUMillis, task.MemoryMB, task.GPUUnits)
+	if w == nil {
 		if err := s.queue.EnqueueReady(ctx, taskID, task.Priority); err != nil {
 			return fmt.Errorf("requeue task %s: %w", taskID, err)
 		}
 		return nil
 	}
+	workerID := w.id
 
 	attemptNo, err := s.store.StartAttempt(ctx, task.ID, workerID)
 	if err != nil {
+		s.releaseCapacity(workerID, task.CPUMillis, task.MemoryMB, task.GPUUnits)
 		return fmt.Errorf("start attempt for task %s: %w", taskID, err)
 	}
 
@@ -67,14 +100,14 @@ func (s *Server) Dispatch(ctx context.Context, taskID string) error {
 		TimeoutSec: task.TimeoutSec,
 	}
 
-	// The attempt is already recorded RUNNING at this point. If the worker
-	// disconnected in the gap between pickWorker and this send, the channel
-	// has no reader and the assignment is dropped rather than blocking
-	// forever; the task is left RUNNING with no worker acting on it. Milestone
-	// 4's lease/heartbeat sweeper is what's meant to detect and recover that
-	// case (LOST -> retry) — there is no compensating requeue here yet.
+	// The attempt is already recorded RUNNING, and capacity already claimed,
+	// at this point. If the worker disconnected in the gap between
+	// pickWorker and this send, the channel has no reader and the assignment
+	// is dropped rather than blocking forever; the task is left RUNNING with
+	// no worker acting on it. The lease/heartbeat sweeper is what detects
+	// and recovers that case (LOST -> retry), releasing this capacity then.
 	select {
-	case ch <- assignment:
+	case w.ch <- assignment:
 		log.Printf("dispatched task %s (attempt %d) to worker %s", task.ID, attemptNo, workerID)
 	default:
 		log.Printf("worker %s not draining, task %s left RUNNING for later recovery", workerID, task.ID)

@@ -7,27 +7,45 @@ import (
 	"github.com/nasifhossain/job-scheduler/internal/retry"
 )
 
-// ListRunningTasks returns every task currently RUNNING, for the lease
-// sweeper to cross-check against live Redis lease keys.
-func (s *Store) ListRunningTasks(ctx context.Context) ([]Task, error) {
-	rows, err := s.Pool.Query(ctx, taskSelect+`
+// RunningLease is the minimal shape the sweeper needs: which task, which
+// worker currently holds it (so its capacity can be released on recovery),
+// and how much capacity that release should restore.
+type RunningLease struct {
+	TaskID    string
+	WorkerID  string
+	CPUMillis int32
+	MemoryMB  int32
+	GPUUnits  int32
+}
+
+// ListRunningTasks returns every task currently RUNNING along with the
+// worker its current attempt is assigned to, for the lease sweeper to
+// cross-check against live Redis lease keys and release capacity on recovery.
+func (s *Store) ListRunningTasks(ctx context.Context) ([]RunningLease, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT t.id, ta.worker_id, t.cpu_millis, t.memory_mb, t.gpu_units
+		FROM tasks t
+		JOIN task_attempts ta ON ta.task_id = t.id AND ta.attempt_no = t.attempt_count
 		WHERE t.status = 'RUNNING'
-		GROUP BY t.id
 	`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var tasks []Task
+	var leases []RunningLease
 	for rows.Next() {
-		var t Task
-		if err := scanTaskRow(rows, &t); err != nil {
+		var l RunningLease
+		var workerID *string
+		if err := rows.Scan(&l.TaskID, &workerID, &l.CPUMillis, &l.MemoryMB, &l.GPUUnits); err != nil {
 			return nil, err
 		}
-		tasks = append(tasks, t)
+		if workerID != nil {
+			l.WorkerID = *workerID
+		}
+		leases = append(leases, l)
 	}
-	return tasks, rows.Err()
+	return leases, rows.Err()
 }
 
 // MarkTaskLost closes out a RUNNING task's current attempt as lease-expired.
