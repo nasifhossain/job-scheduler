@@ -74,3 +74,17 @@ func (q *Queue) PopReady(ctx context.Context) (string, bool, error) {
 func (q *Queue) ReadyLen(ctx context.Context) (int64, error) {
 	return q.client.ZCard(ctx, readyKey).Result()
 }
+
+// BlockingPopReady waits up to timeout for a ready task, returning ("",
+// false, nil) on timeout rather than busy-polling PopReady.
+func (q *Queue) BlockingPopReady(ctx context.Context, timeout time.Duration) (string, bool, error) {
+	res, err := q.client.BZPopMin(ctx, timeout, readyKey).Result()
+	if err == redis.Nil {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	taskID, _ := res.Member.(string)
+	return taskID, true, nil
+}

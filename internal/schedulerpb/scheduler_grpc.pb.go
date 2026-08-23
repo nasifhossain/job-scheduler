@@ -19,28 +19,31 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SchedulerWorker_RegisterWorker_FullMethodName  = "/scheduler.v1.SchedulerWorker/RegisterWorker"
-	SchedulerWorker_Heartbeat_FullMethodName       = "/scheduler.v1.SchedulerWorker/Heartbeat"
-	SchedulerWorker_AssignTask_FullMethodName      = "/scheduler.v1.SchedulerWorker/AssignTask"
-	SchedulerWorker_RenewLease_FullMethodName      = "/scheduler.v1.SchedulerWorker/RenewLease"
-	SchedulerWorker_ReportStarted_FullMethodName   = "/scheduler.v1.SchedulerWorker/ReportStarted"
-	SchedulerWorker_ReportCompleted_FullMethodName = "/scheduler.v1.SchedulerWorker/ReportCompleted"
-	SchedulerWorker_ReportFailed_FullMethodName    = "/scheduler.v1.SchedulerWorker/ReportFailed"
+	SchedulerWorker_RegisterWorker_FullMethodName  = "/schedulerpb.SchedulerWorker/RegisterWorker"
+	SchedulerWorker_Heartbeat_FullMethodName       = "/schedulerpb.SchedulerWorker/Heartbeat"
+	SchedulerWorker_AssignTask_FullMethodName      = "/schedulerpb.SchedulerWorker/AssignTask"
+	SchedulerWorker_RenewLease_FullMethodName      = "/schedulerpb.SchedulerWorker/RenewLease"
+	SchedulerWorker_ReportStarted_FullMethodName   = "/schedulerpb.SchedulerWorker/ReportStarted"
+	SchedulerWorker_ReportCompleted_FullMethodName = "/schedulerpb.SchedulerWorker/ReportCompleted"
+	SchedulerWorker_ReportFailed_FullMethodName    = "/schedulerpb.SchedulerWorker/ReportFailed"
 )
 
 // SchedulerWorkerClient is the client API for SchedulerWorker service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// SchedulerWorker is the internal data-plane protocol between the scheduler
-// and workers: registration, liveness, task dispatch, and result reporting.
+// SchedulerWorker is the internal data-plane API between the scheduler and
+// worker agents. Client-facing job submission stays on the REST API.
 type SchedulerWorkerClient interface {
-	RegisterWorker(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
+	RegisterWorker(ctx context.Context, in *RegisterWorkerRequest, opts ...grpc.CallOption) (*RegisterWorkerResponse, error)
 	Heartbeat(ctx context.Context, in *HeartbeatRequest, opts ...grpc.CallOption) (*HeartbeatResponse, error)
-	// AssignTask is a long-lived, server-push stream: a worker opens it once
-	// after registering, and the scheduler pushes task assignments down it
-	// instead of the worker polling.
+	// AssignTask is a long-lived, server-streaming call: a worker opens it once
+	// after registering, and the scheduler pushes assignments down it as they
+	// are placed, instead of the worker polling.
 	AssignTask(ctx context.Context, in *AssignTaskRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TaskAssignment], error)
+	// RenewLease keeps a worker's ownership of a running task alive. A worker
+	// calls it on a timer while executing; missed renewals let the lease key
+	// expire in Redis, which is what makes the task eligible for recovery.
 	RenewLease(ctx context.Context, in *RenewLeaseRequest, opts ...grpc.CallOption) (*RenewLeaseResponse, error)
 	ReportStarted(ctx context.Context, in *ReportStartedRequest, opts ...grpc.CallOption) (*Empty, error)
 	ReportCompleted(ctx context.Context, in *ReportCompletedRequest, opts ...grpc.CallOption) (*Empty, error)
@@ -55,9 +58,9 @@ func NewSchedulerWorkerClient(cc grpc.ClientConnInterface) SchedulerWorkerClient
 	return &schedulerWorkerClient{cc}
 }
 
-func (c *schedulerWorkerClient) RegisterWorker(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error) {
+func (c *schedulerWorkerClient) RegisterWorker(ctx context.Context, in *RegisterWorkerRequest, opts ...grpc.CallOption) (*RegisterWorkerResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(RegisterResponse)
+	out := new(RegisterWorkerResponse)
 	err := c.cc.Invoke(ctx, SchedulerWorker_RegisterWorker_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -138,15 +141,18 @@ func (c *schedulerWorkerClient) ReportFailed(ctx context.Context, in *ReportFail
 // All implementations must embed UnimplementedSchedulerWorkerServer
 // for forward compatibility.
 //
-// SchedulerWorker is the internal data-plane protocol between the scheduler
-// and workers: registration, liveness, task dispatch, and result reporting.
+// SchedulerWorker is the internal data-plane API between the scheduler and
+// worker agents. Client-facing job submission stays on the REST API.
 type SchedulerWorkerServer interface {
-	RegisterWorker(context.Context, *RegisterRequest) (*RegisterResponse, error)
+	RegisterWorker(context.Context, *RegisterWorkerRequest) (*RegisterWorkerResponse, error)
 	Heartbeat(context.Context, *HeartbeatRequest) (*HeartbeatResponse, error)
-	// AssignTask is a long-lived, server-push stream: a worker opens it once
-	// after registering, and the scheduler pushes task assignments down it
-	// instead of the worker polling.
+	// AssignTask is a long-lived, server-streaming call: a worker opens it once
+	// after registering, and the scheduler pushes assignments down it as they
+	// are placed, instead of the worker polling.
 	AssignTask(*AssignTaskRequest, grpc.ServerStreamingServer[TaskAssignment]) error
+	// RenewLease keeps a worker's ownership of a running task alive. A worker
+	// calls it on a timer while executing; missed renewals let the lease key
+	// expire in Redis, which is what makes the task eligible for recovery.
 	RenewLease(context.Context, *RenewLeaseRequest) (*RenewLeaseResponse, error)
 	ReportStarted(context.Context, *ReportStartedRequest) (*Empty, error)
 	ReportCompleted(context.Context, *ReportCompletedRequest) (*Empty, error)
@@ -161,7 +167,7 @@ type SchedulerWorkerServer interface {
 // pointer dereference when methods are called.
 type UnimplementedSchedulerWorkerServer struct{}
 
-func (UnimplementedSchedulerWorkerServer) RegisterWorker(context.Context, *RegisterRequest) (*RegisterResponse, error) {
+func (UnimplementedSchedulerWorkerServer) RegisterWorker(context.Context, *RegisterWorkerRequest) (*RegisterWorkerResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RegisterWorker not implemented")
 }
 func (UnimplementedSchedulerWorkerServer) Heartbeat(context.Context, *HeartbeatRequest) (*HeartbeatResponse, error) {
@@ -204,7 +210,7 @@ func RegisterSchedulerWorkerServer(s grpc.ServiceRegistrar, srv SchedulerWorkerS
 }
 
 func _SchedulerWorker_RegisterWorker_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RegisterRequest)
+	in := new(RegisterWorkerRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -216,7 +222,7 @@ func _SchedulerWorker_RegisterWorker_Handler(srv interface{}, ctx context.Contex
 		FullMethod: SchedulerWorker_RegisterWorker_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SchedulerWorkerServer).RegisterWorker(ctx, req.(*RegisterRequest))
+		return srv.(SchedulerWorkerServer).RegisterWorker(ctx, req.(*RegisterWorkerRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -326,7 +332,7 @@ func _SchedulerWorker_ReportFailed_Handler(srv interface{}, ctx context.Context,
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var SchedulerWorker_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "scheduler.v1.SchedulerWorker",
+	ServiceName: "schedulerpb.SchedulerWorker",
 	HandlerType: (*SchedulerWorkerServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{

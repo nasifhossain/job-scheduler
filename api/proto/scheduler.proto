@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package schedulerpb;
+
+option go_package = "github.com/nasifhossain/job-scheduler/internal/schedulerpb";
+
+// SchedulerWorker is the internal data-plane API between the scheduler and
+// worker agents. Client-facing job submission stays on the REST API.
+service SchedulerWorker {
+  rpc RegisterWorker(RegisterWorkerRequest) returns (RegisterWorkerResponse);
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+
+  // AssignTask is a long-lived, server-streaming call: a worker opens it once
+  // after registering, and the scheduler pushes assignments down it as they
+  // are placed, instead of the worker polling.
+  rpc AssignTask(AssignTaskRequest) returns (stream TaskAssignment);
+
+  rpc ReportStarted(ReportStartedRequest) returns (Empty);
+  rpc ReportCompleted(ReportCompletedRequest) returns (Empty);
+  rpc ReportFailed(ReportFailedRequest) returns (Empty);
+}
+
+message Capacity {
+  int32 cpu_millis = 1;
+  int32 memory_mb = 2;
+  int32 gpu_units = 3;
+}
+
+message RegisterWorkerRequest {
+  string hostname = 1;
+  Capacity capacity = 2;
+}
+
+message RegisterWorkerResponse {
+  string worker_id = 1;
+}
+
+message HeartbeatRequest {
+  string worker_id = 1;
+}
+
+message HeartbeatResponse {
+}
+
+message AssignTaskRequest {
+  string worker_id = 1;
+}
+
+message TaskAssignment {
+  string task_id = 1;
+  string job_id = 2;
+  string task_key = 3;
+  string command = 4;
+  int32 attempt_no = 5;
+  int32 timeout_sec = 6;
+}
+
+message ReportStartedRequest {
+  string worker_id = 1;
+  string task_id = 2;
+}
+
+message ReportCompletedRequest {
+  string worker_id = 1;
+  string task_id = 2;
+  int32 exit_code = 3;
+  string log_uri = 4;
+}
+
+message ReportFailedRequest {
+  string worker_id = 1;
+  string task_id = 2;
+  string failure_reason = 3;
+  int32 exit_code = 4;
+}
+
+message Empty {
+}
