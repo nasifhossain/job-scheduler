@@ -113,14 +113,18 @@ func (s *Server) ReportCompleted(ctx context.Context, req *schedulerpb.ReportCom
 }
 
 func (s *Server) ReportFailed(ctx context.Context, req *schedulerpb.ReportFailedRequest) (*schedulerpb.Empty, error) {
-	cancelled, err := s.store.FailTask(ctx, req.GetTaskId(), req.GetExitCode(), req.GetFailureReason())
+	cancelled, permanent, err := s.store.FailTask(ctx, req.GetTaskId(), req.GetExitCode(), req.GetFailureReason())
 	if err != nil {
 		return nil, err
 	}
 	if err := s.queue.ReleaseLease(ctx, req.GetTaskId(), req.GetWorkerId()); err != nil {
 		log.Printf("release lease for task %s: %v", req.GetTaskId(), err)
 	}
-	log.Printf("task failed: id=%s reason=%q cascaded_cancel=%d", req.GetTaskId(), req.GetFailureReason(), len(cancelled))
+	if permanent {
+		log.Printf("task failed: id=%s reason=%q retries exhausted, cascaded_cancel=%d", req.GetTaskId(), req.GetFailureReason(), len(cancelled))
+	} else {
+		log.Printf("task failed: id=%s reason=%q scheduled for retry with backoff", req.GetTaskId(), req.GetFailureReason())
+	}
 	return &schedulerpb.Empty{}, nil
 }
 

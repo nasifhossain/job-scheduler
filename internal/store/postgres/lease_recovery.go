@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"fmt"
+
+	"github.com/nasifhossain/job-scheduler/internal/retry"
 )
 
 // ListRunningTasks returns every task currently RUNNING, for the lease
@@ -20,9 +22,7 @@ func (s *Store) ListRunningTasks(ctx context.Context) ([]Task, error) {
 	var tasks []Task
 	for rows.Next() {
 		var t Task
-		if err := rows.Scan(&t.ID, &t.JobID, &t.TaskKey, &t.Command, &t.Status, &t.Priority,
-			&t.CPUMillis, &t.MemoryMB, &t.GPUUnits, &t.TimeoutSec, &t.MaxRetries,
-			&t.AttemptCount, &t.CreatedAt, &t.DependsOn); err != nil {
+		if err := scanTaskRow(rows, &t); err != nil {
 			return nil, err
 		}
 		tasks = append(tasks, t)
@@ -31,10 +31,10 @@ func (s *Store) ListRunningTasks(ctx context.Context) ([]Task, error) {
 }
 
 // MarkTaskLost closes out a RUNNING task's current attempt as lease-expired.
-// If retry budget remains it goes back to READY for re-dispatch; otherwise
-// it's permanently FAILED and non-terminal descendants are cascade-cancelled,
-// same as any other exhausted-retry failure.
-func (s *Store) MarkTaskLost(ctx context.Context, taskID string) (requeued bool, err error) {
+// If retry budget remains it moves to RETRYING with an exponential-backoff
+// next_retry_at, same as any other failure; otherwise it's permanently
+// FAILED and non-terminal descendants are cascade-cancelled.
+func (s *Store) MarkTaskLost(ctx context.Context, taskID string) (retrying bool, err error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return false, err
@@ -57,8 +57,11 @@ func (s *Store) MarkTaskLost(ctx context.Context, taskID string) (requeued bool,
 	}
 
 	if attemptCount < maxRetries {
-		if _, err := tx.Exec(ctx, `UPDATE tasks SET status = 'READY' WHERE id = $1`, taskID); err != nil {
-			return false, fmt.Errorf("requeue task: %w", err)
+		delay := retry.Backoff(attemptCount)
+		if _, err := tx.Exec(ctx, `
+			UPDATE tasks SET status = 'RETRYING', next_retry_at = now() + $2 WHERE id = $1
+		`, taskID, delay); err != nil {
+			return false, fmt.Errorf("schedule retry: %w", err)
 		}
 		return true, tx.Commit(ctx)
 	}
@@ -82,4 +85,33 @@ func (s *Store) MarkTaskLost(ctx context.Context, taskID string) (requeued bool,
 	}
 
 	return false, tx.Commit(ctx)
+}
+
+// PromoteDueRetries flips every RETRYING task whose backoff has elapsed back
+// to READY, returning them so the caller can push them onto the ready queue.
+func (s *Store) PromoteDueRetries(ctx context.Context) ([]Task, error) {
+	rows, err := s.Pool.Query(ctx, `
+		WITH promoted AS (
+			UPDATE tasks SET status = 'READY', next_retry_at = NULL
+			WHERE status = 'RETRYING' AND next_retry_at <= now()
+			RETURNING id
+		)
+		`+taskSelect+`
+		WHERE t.id IN (SELECT id FROM promoted)
+		GROUP BY t.id
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tasks []Task
+	for rows.Next() {
+		var t Task
+		if err := scanTaskRow(rows, &t); err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, t)
+	}
+	return tasks, rows.Err()
 }

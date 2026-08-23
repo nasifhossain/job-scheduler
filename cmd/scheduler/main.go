@@ -58,6 +58,7 @@ func main() {
 
 	go dispatchLoop(srv, queue)
 	go sweepLoop(srv)
+	go retryPromoteLoop(srv)
 
 	log.Printf("scheduler gRPC server listening on %s", grpcAddr)
 	if err := grpcSrv.Serve(lis); err != nil {
@@ -91,6 +92,16 @@ func sweepLoop(srv *grpcserver.Server) {
 	defer ticker.Stop()
 	for range ticker.C {
 		srv.SweepExpiredLeases(context.Background())
+	}
+}
+
+// retryPromoteLoop periodically flips RETRYING tasks whose backoff has
+// elapsed back to READY and re-enqueues them.
+func retryPromoteLoop(srv *grpcserver.Server) {
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		srv.PromoteDueRetries(context.Background())
 	}
 }
 

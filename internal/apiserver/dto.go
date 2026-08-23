@@ -55,19 +55,20 @@ type jobDetailResponse struct {
 }
 
 type taskResponse struct {
-	ID           string    `json:"id"`
-	TaskKey      string    `json:"task_key"`
-	Command      string    `json:"command"`
-	Status       string    `json:"status"`
-	Priority     int16     `json:"priority"`
-	CPUMillis    int32     `json:"cpu_millis"`
-	MemoryMB     int32     `json:"memory_mb"`
-	GPUUnits     int32     `json:"gpu_units"`
-	TimeoutSec   int32     `json:"timeout_sec"`
-	MaxRetries   int32     `json:"max_retries"`
-	AttemptCount int32     `json:"attempt_count"`
-	CreatedAt    time.Time `json:"created_at"`
-	DependsOn    []string  `json:"depends_on"`
+	ID           string     `json:"id"`
+	TaskKey      string     `json:"task_key"`
+	Command      string     `json:"command"`
+	Status       string     `json:"status"`
+	Priority     int16      `json:"priority"`
+	CPUMillis    int32      `json:"cpu_millis"`
+	MemoryMB     int32      `json:"memory_mb"`
+	GPUUnits     int32      `json:"gpu_units"`
+	TimeoutSec   int32      `json:"timeout_sec"`
+	MaxRetries   int32      `json:"max_retries"`
+	AttemptCount int32      `json:"attempt_count"`
+	CreatedAt    time.Time  `json:"created_at"`
+	NextRetryAt  *time.Time `json:"next_retry_at,omitempty"`
+	DependsOn    []string   `json:"depends_on"`
 }
 
 func toTaskResponse(t *postgres.Task) taskResponse {
@@ -88,6 +89,7 @@ func toTaskResponse(t *postgres.Task) taskResponse {
 		MaxRetries:   t.MaxRetries,
 		AttemptCount: t.AttemptCount,
 		CreatedAt:    t.CreatedAt,
+		NextRetryAt:  t.NextRetryAt,
 		DependsOn:    dependsOn,
 	}
 }

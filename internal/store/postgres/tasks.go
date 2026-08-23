@@ -6,23 +6,31 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/nasifhossain/job-scheduler/internal/retry"
 )
 
 const taskSelect = `
 	SELECT t.id, t.job_id, t.task_key, t.command, t.status, t.priority,
 	       t.cpu_millis, t.memory_mb, t.gpu_units, t.timeout_sec, t.max_retries,
-	       t.attempt_count, t.created_at,
+	       t.attempt_count, t.created_at, t.next_retry_at,
 	       COALESCE(array_agg(dep.task_key) FILTER (WHERE dep.task_key IS NOT NULL), '{}')
 	FROM tasks t
 	LEFT JOIN task_dependencies td ON td.task_id = t.id
 	LEFT JOIN tasks dep ON dep.id = td.depends_on
 `
 
+func scanTaskRow(row interface {
+	Scan(dest ...any) error
+}, t *Task) error {
+	return row.Scan(&t.ID, &t.JobID, &t.TaskKey, &t.Command, &t.Status, &t.Priority,
+		&t.CPUMillis, &t.MemoryMB, &t.GPUUnits, &t.TimeoutSec, &t.MaxRetries,
+		&t.AttemptCount, &t.CreatedAt, &t.NextRetryAt, &t.DependsOn)
+}
+
 func scanTask(row pgx.Row) (*Task, error) {
 	var t Task
-	err := row.Scan(&t.ID, &t.JobID, &t.TaskKey, &t.Command, &t.Status, &t.Priority,
-		&t.CPUMillis, &t.MemoryMB, &t.GPUUnits, &t.TimeoutSec, &t.MaxRetries,
-		&t.AttemptCount, &t.CreatedAt, &t.DependsOn)
+	err := scanTaskRow(row, &t)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -47,9 +55,7 @@ func (s *Store) ListTasksByJob(ctx context.Context, jobID string) ([]Task, error
 	var tasks []Task
 	for rows.Next() {
 		var t Task
-		if err := rows.Scan(&t.ID, &t.JobID, &t.TaskKey, &t.Command, &t.Status, &t.Priority,
-			&t.CPUMillis, &t.MemoryMB, &t.GPUUnits, &t.TimeoutSec, &t.MaxRetries,
-			&t.AttemptCount, &t.CreatedAt, &t.DependsOn); err != nil {
+		if err := scanTaskRow(rows, &t); err != nil {
 			return nil, err
 		}
 		tasks = append(tasks, t)
@@ -90,9 +96,7 @@ func (s *Store) ListReadyTasks(ctx context.Context) ([]Task, error) {
 	var tasks []Task
 	for rows.Next() {
 		var t Task
-		if err := rows.Scan(&t.ID, &t.JobID, &t.TaskKey, &t.Command, &t.Status, &t.Priority,
-			&t.CPUMillis, &t.MemoryMB, &t.GPUUnits, &t.TimeoutSec, &t.MaxRetries,
-			&t.AttemptCount, &t.CreatedAt, &t.DependsOn); err != nil {
+		if err := scanTaskRow(rows, &t); err != nil {
 			return nil, err
 		}
 		tasks = append(tasks, t)
@@ -211,30 +215,46 @@ func (s *Store) CompleteTaskSuccess(ctx context.Context, taskID string, exitCode
 	return readyChildren, nil
 }
 
-// FailTask closes out the current attempt as FAILED and cascade-cancels
-// every non-terminal descendant, since they can now never become runnable.
-// Retry-before-failing is Milestone 4 territory; for now a failure is final.
-func (s *Store) FailTask(ctx context.Context, taskID string, exitCode int32, reason string) ([]string, error) {
+// FailTask closes out the current attempt as failed. If retry budget
+// remains, the task moves to RETRYING with an exponential-backoff
+// next_retry_at instead of failing outright. Only once retries are
+// exhausted does it become permanently FAILED, cascade-cancelling every
+// non-terminal descendant since they can now never become runnable.
+// permanent reports whether this call exhausted the task's retries.
+func (s *Store) FailTask(ctx context.Context, taskID string, exitCode int32, reason string) (cancelled []string, permanent bool, err error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer tx.Rollback(ctx)
 
 	var jobID string
-	err = tx.QueryRow(ctx, `
-		UPDATE tasks SET status = 'FAILED' WHERE id = $1 RETURNING job_id
-	`, taskID).Scan(&jobID)
-	if err != nil {
-		return nil, fmt.Errorf("mark failed: %w", err)
+	var attemptCount, maxRetries int32
+	if err := tx.QueryRow(ctx, `
+		SELECT job_id, attempt_count, max_retries FROM tasks WHERE id = $1
+	`, taskID).Scan(&jobID, &attemptCount, &maxRetries); err != nil {
+		return nil, false, fmt.Errorf("load task: %w", err)
 	}
 
-	_, err = tx.Exec(ctx, `
+	if _, err := tx.Exec(ctx, `
 		UPDATE task_attempts SET ended_at = now(), exit_code = $2, failure_reason = $3
 		WHERE task_id = $1 AND attempt_no = (SELECT attempt_count FROM tasks WHERE id = $1)
-	`, taskID, exitCode, reason)
-	if err != nil {
-		return nil, fmt.Errorf("close attempt: %w", err)
+	`, taskID, exitCode, reason); err != nil {
+		return nil, false, fmt.Errorf("close attempt: %w", err)
+	}
+
+	if attemptCount < maxRetries {
+		delay := retry.Backoff(attemptCount)
+		if _, err := tx.Exec(ctx, `
+			UPDATE tasks SET status = 'RETRYING', next_retry_at = now() + $2 WHERE id = $1
+		`, taskID, delay); err != nil {
+			return nil, false, fmt.Errorf("schedule retry: %w", err)
+		}
+		return nil, false, tx.Commit(ctx)
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE tasks SET status = 'FAILED' WHERE id = $1`, taskID); err != nil {
+		return nil, false, fmt.Errorf("mark failed: %w", err)
 	}
 
 	rows, err := tx.Query(ctx, `
@@ -248,30 +268,29 @@ func (s *Store) FailTask(ctx context.Context, taskID string, exitCode int32, rea
 		RETURNING id
 	`, taskID)
 	if err != nil {
-		return nil, fmt.Errorf("cascade cancel: %w", err)
+		return nil, false, fmt.Errorf("cascade cancel: %w", err)
 	}
-	var cancelled []string
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			rows.Close()
-			return nil, err
+			return nil, false, err
 		}
 		cancelled = append(cancelled, id)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	if err := maybeCompleteJob(ctx, tx, jobID); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return cancelled, nil
+	return cancelled, true, nil
 }
 
 // maybeCompleteJob marks a job SUCCESS or FAILED once none of its tasks are

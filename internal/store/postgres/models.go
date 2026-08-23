@@ -26,6 +26,7 @@ type Task struct {
 	MaxRetries   int32
 	AttemptCount int32
 	CreatedAt    time.Time
+	NextRetryAt  *time.Time
 	DependsOn    []string
 }
 
