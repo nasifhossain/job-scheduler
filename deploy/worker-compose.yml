@@ -1,0 +1,32 @@
+# Deploy this on a separate worker machine, pointed at a scheduler running
+# elsewhere on the network — unlike deploy/docker-compose.yml (which brings
+# up postgres/redis/pgadmin for local development), this file only builds
+# and runs worker replicas. There is no Postgres/Redis here on purpose:
+# workers never talk to either directly, only to the scheduler over gRPC.
+#
+# Usage:
+#   cp deploy/worker.env.example deploy/worker.env
+#   # edit deploy/worker.env: set SCHEDULER_GRPC_ADDR to the scheduler
+#   # machine's reachable host:port (e.g. 10.0.1.20:50051), and this
+#   # machine's declared capacity.
+#   docker compose -f deploy/worker-compose.yml --env-file deploy/worker.env up -d --build --scale worker=5
+
+services:
+  # No container_name — a fixed name conflicts with running more than one
+  # replica on the same machine.
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/worker.Dockerfile
+    restart: unless-stopped
+    environment:
+      # No default here on purpose: unlike a same-machine setup,
+      # host.docker.internal has no meaning for a scheduler running on a
+      # different physical machine — this must be set explicitly to that
+      # machine's reachable address (IP/hostname:port).
+      SCHEDULER_GRPC_ADDR: ${SCHEDULER_GRPC_ADDR:?set SCHEDULER_GRPC_ADDR to the scheduler machine's host:port}
+      WORKER_CPU_MILLIS: ${WORKER_CPU_MILLIS:-4000}
+      WORKER_MEMORY_MB: ${WORKER_MEMORY_MB:-8192}
+      WORKER_GPU_UNITS: ${WORKER_GPU_UNITS:-0}
+    deploy:
+      replicas: ${WORKER_REPLICAS:-3}

@@ -1,3 +1,5 @@
 /bin/
 *.test
 .env
+deploy/.env
+deploy/worker.env
