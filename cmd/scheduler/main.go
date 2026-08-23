@@ -57,6 +57,7 @@ func main() {
 	schedulerpb.RegisterSchedulerWorkerServer(grpcSrv, srv)
 
 	go dispatchLoop(srv, queue)
+	go sweepLoop(srv)
 
 	log.Printf("scheduler gRPC server listening on %s", grpcAddr)
 	if err := grpcSrv.Serve(lis); err != nil {
@@ -81,6 +82,16 @@ func reconcile(store *postgres.Store, queue *redisstore.Queue) {
 		}
 	}
 	log.Printf("reconciled %d ready task(s) into the queue", len(tasks))
+}
+
+// sweepLoop periodically checks RUNNING tasks against their Redis leases and
+// recovers any whose lease expired without renewal.
+func sweepLoop(srv *grpcserver.Server) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		srv.SweepExpiredLeases(context.Background())
+	}
 }
 
 // dispatchLoop blocks on the ready queue and hands each task off to Dispatch.

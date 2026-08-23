@@ -18,6 +18,12 @@ service SchedulerWorker {
   rpc ReportStarted(ReportStartedRequest) returns (Empty);
   rpc ReportCompleted(ReportCompletedRequest) returns (Empty);
   rpc ReportFailed(ReportFailedRequest) returns (Empty);
+
+  // RenewLease keeps a worker's ownership of a RUNNING task's lease alive.
+  // A worker calls this periodically while executing; if it stops (crash,
+  // partition), the lease expires in Redis and the task becomes eligible
+  // for recovery.
+  rpc RenewLease(RenewLeaseRequest) returns (RenewLeaseResponse);
 }
 
 message Capacity {
@@ -72,6 +78,15 @@ message ReportFailedRequest {
   string task_id = 2;
   string failure_reason = 3;
   int32 exit_code = 4;
+}
+
+message RenewLeaseRequest {
+  string worker_id = 1;
+  string task_id = 2;
+}
+
+message RenewLeaseResponse {
+  bool granted = 1;
 }
 
 message Empty {

@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"github.com/nasifhossain/job-scheduler/internal/schedulerpb"
+	"github.com/nasifhossain/job-scheduler/internal/store/redisstore"
 )
 
 // pickWorker returns the next worker channel in round-robin order, or false
@@ -44,6 +45,17 @@ func (s *Server) Dispatch(ctx context.Context, taskID string) error {
 	attemptNo, err := s.store.StartAttempt(ctx, task.ID, workerID)
 	if err != nil {
 		return fmt.Errorf("start attempt for task %s: %w", taskID, err)
+	}
+
+	acquired, err := s.queue.AcquireLease(ctx, task.ID, workerID, redisstore.LeaseTTL)
+	if err != nil {
+		log.Printf("acquire lease for task %s: %v", task.ID, err)
+	} else if !acquired {
+		// Should not happen in single-scheduler operation: StartAttempt only
+		// succeeds for a task that was READY, so no lease should already
+		// exist. Logged loudly since it signals either a bug or a second
+		// scheduler instance running concurrently without coordination.
+		log.Printf("WARNING: task %s already had an active lease at dispatch time", task.ID)
 	}
 
 	assignment := &schedulerpb.TaskAssignment{

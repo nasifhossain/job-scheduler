@@ -385,110 +385,6 @@ func (x *TaskAssignment) GetTimeoutSec() int32 {
 	return 0
 }
 
-type RenewLeaseRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkerId      string                 `protobuf:"bytes,1,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
-	TaskId        string                 `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	AttemptNo     int32                  `protobuf:"varint,3,opt,name=attempt_no,json=attemptNo,proto3" json:"attempt_no,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RenewLeaseRequest) Reset() {
-	*x = RenewLeaseRequest{}
-	mi := &file_scheduler_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RenewLeaseRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RenewLeaseRequest) ProtoMessage() {}
-
-func (x *RenewLeaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RenewLeaseRequest.ProtoReflect.Descriptor instead.
-func (*RenewLeaseRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *RenewLeaseRequest) GetWorkerId() string {
-	if x != nil {
-		return x.WorkerId
-	}
-	return ""
-}
-
-func (x *RenewLeaseRequest) GetTaskId() string {
-	if x != nil {
-		return x.TaskId
-	}
-	return ""
-}
-
-func (x *RenewLeaseRequest) GetAttemptNo() int32 {
-	if x != nil {
-		return x.AttemptNo
-	}
-	return 0
-}
-
-type RenewLeaseResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Granted       bool                   `protobuf:"varint,1,opt,name=granted,proto3" json:"granted,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RenewLeaseResponse) Reset() {
-	*x = RenewLeaseResponse{}
-	mi := &file_scheduler_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RenewLeaseResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RenewLeaseResponse) ProtoMessage() {}
-
-func (x *RenewLeaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RenewLeaseResponse.ProtoReflect.Descriptor instead.
-func (*RenewLeaseResponse) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *RenewLeaseResponse) GetGranted() bool {
-	if x != nil {
-		return x.Granted
-	}
-	return false
-}
-
 type ReportStartedRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkerId      string                 `protobuf:"bytes,1,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
@@ -499,7 +395,7 @@ type ReportStartedRequest struct {
 
 func (x *ReportStartedRequest) Reset() {
 	*x = ReportStartedRequest{}
-	mi := &file_scheduler_proto_msgTypes[9]
+	mi := &file_scheduler_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -511,7 +407,7 @@ func (x *ReportStartedRequest) String() string {
 func (*ReportStartedRequest) ProtoMessage() {}
 
 func (x *ReportStartedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[9]
+	mi := &file_scheduler_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -524,7 +420,7 @@ func (x *ReportStartedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportStartedRequest.ProtoReflect.Descriptor instead.
 func (*ReportStartedRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{9}
+	return file_scheduler_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReportStartedRequest) GetWorkerId() string {
@@ -553,7 +449,7 @@ type ReportCompletedRequest struct {
 
 func (x *ReportCompletedRequest) Reset() {
 	*x = ReportCompletedRequest{}
-	mi := &file_scheduler_proto_msgTypes[10]
+	mi := &file_scheduler_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +461,7 @@ func (x *ReportCompletedRequest) String() string {
 func (*ReportCompletedRequest) ProtoMessage() {}
 
 func (x *ReportCompletedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[10]
+	mi := &file_scheduler_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +474,7 @@ func (x *ReportCompletedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCompletedRequest.ProtoReflect.Descriptor instead.
 func (*ReportCompletedRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{10}
+	return file_scheduler_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReportCompletedRequest) GetWorkerId() string {
@@ -621,7 +517,7 @@ type ReportFailedRequest struct {
 
 func (x *ReportFailedRequest) Reset() {
 	*x = ReportFailedRequest{}
-	mi := &file_scheduler_proto_msgTypes[11]
+	mi := &file_scheduler_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -633,7 +529,7 @@ func (x *ReportFailedRequest) String() string {
 func (*ReportFailedRequest) ProtoMessage() {}
 
 func (x *ReportFailedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[11]
+	mi := &file_scheduler_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -646,7 +542,7 @@ func (x *ReportFailedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportFailedRequest.ProtoReflect.Descriptor instead.
 func (*ReportFailedRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{11}
+	return file_scheduler_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReportFailedRequest) GetWorkerId() string {
@@ -675,6 +571,102 @@ func (x *ReportFailedRequest) GetExitCode() int32 {
 		return x.ExitCode
 	}
 	return 0
+}
+
+type RenewLeaseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkerId      string                 `protobuf:"bytes,1,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
+	TaskId        string                 `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenewLeaseRequest) Reset() {
+	*x = RenewLeaseRequest{}
+	mi := &file_scheduler_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenewLeaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenewLeaseRequest) ProtoMessage() {}
+
+func (x *RenewLeaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_scheduler_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenewLeaseRequest.ProtoReflect.Descriptor instead.
+func (*RenewLeaseRequest) Descriptor() ([]byte, []int) {
+	return file_scheduler_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RenewLeaseRequest) GetWorkerId() string {
+	if x != nil {
+		return x.WorkerId
+	}
+	return ""
+}
+
+func (x *RenewLeaseRequest) GetTaskId() string {
+	if x != nil {
+		return x.TaskId
+	}
+	return ""
+}
+
+type RenewLeaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Granted       bool                   `protobuf:"varint,1,opt,name=granted,proto3" json:"granted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenewLeaseResponse) Reset() {
+	*x = RenewLeaseResponse{}
+	mi := &file_scheduler_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenewLeaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenewLeaseResponse) ProtoMessage() {}
+
+func (x *RenewLeaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_scheduler_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenewLeaseResponse.ProtoReflect.Descriptor instead.
+func (*RenewLeaseResponse) Descriptor() ([]byte, []int) {
+	return file_scheduler_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RenewLeaseResponse) GetGranted() bool {
+	if x != nil {
+		return x.Granted
+	}
+	return false
 }
 
 type Empty struct {
@@ -741,14 +733,7 @@ const file_scheduler_proto_rawDesc = "" +
 	"\n" +
 	"attempt_no\x18\x05 \x01(\x05R\tattemptNo\x12\x1f\n" +
 	"\vtimeout_sec\x18\x06 \x01(\x05R\n" +
-	"timeoutSec\"h\n" +
-	"\x11RenewLeaseRequest\x12\x1b\n" +
-	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
-	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12\x1d\n" +
-	"\n" +
-	"attempt_no\x18\x03 \x01(\x05R\tattemptNo\".\n" +
-	"\x12RenewLeaseResponse\x12\x18\n" +
-	"\agranted\x18\x01 \x01(\bR\agranted\"L\n" +
+	"timeoutSec\"L\n" +
 	"\x14ReportStartedRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\"\x84\x01\n" +
@@ -761,18 +746,23 @@ const file_scheduler_proto_rawDesc = "" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12%\n" +
 	"\x0efailure_reason\x18\x03 \x01(\tR\rfailureReason\x12\x1b\n" +
-	"\texit_code\x18\x04 \x01(\x05R\bexitCode\"\a\n" +
+	"\texit_code\x18\x04 \x01(\x05R\bexitCode\"I\n" +
+	"\x11RenewLeaseRequest\x12\x1b\n" +
+	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
+	"\atask_id\x18\x02 \x01(\tR\x06taskId\".\n" +
+	"\x12RenewLeaseResponse\x12\x18\n" +
+	"\agranted\x18\x01 \x01(\bR\agranted\"\a\n" +
 	"\x05Empty2\xae\x04\n" +
 	"\x0fSchedulerWorker\x12Y\n" +
 	"\x0eRegisterWorker\x12\".schedulerpb.RegisterWorkerRequest\x1a#.schedulerpb.RegisterWorkerResponse\x12J\n" +
 	"\tHeartbeat\x12\x1d.schedulerpb.HeartbeatRequest\x1a\x1e.schedulerpb.HeartbeatResponse\x12K\n" +
 	"\n" +
-	"AssignTask\x12\x1e.schedulerpb.AssignTaskRequest\x1a\x1b.schedulerpb.TaskAssignment0\x01\x12M\n" +
-	"\n" +
-	"RenewLease\x12\x1e.schedulerpb.RenewLeaseRequest\x1a\x1f.schedulerpb.RenewLeaseResponse\x12F\n" +
+	"AssignTask\x12\x1e.schedulerpb.AssignTaskRequest\x1a\x1b.schedulerpb.TaskAssignment0\x01\x12F\n" +
 	"\rReportStarted\x12!.schedulerpb.ReportStartedRequest\x1a\x12.schedulerpb.Empty\x12J\n" +
 	"\x0fReportCompleted\x12#.schedulerpb.ReportCompletedRequest\x1a\x12.schedulerpb.Empty\x12D\n" +
-	"\fReportFailed\x12 .schedulerpb.ReportFailedRequest\x1a\x12.schedulerpb.EmptyB<Z:github.com/nasifhossain/job-scheduler/internal/schedulerpbb\x06proto3"
+	"\fReportFailed\x12 .schedulerpb.ReportFailedRequest\x1a\x12.schedulerpb.Empty\x12M\n" +
+	"\n" +
+	"RenewLease\x12\x1e.schedulerpb.RenewLeaseRequest\x1a\x1f.schedulerpb.RenewLeaseResponseB<Z:github.com/nasifhossain/job-scheduler/internal/schedulerpbb\x06proto3"
 
 var (
 	file_scheduler_proto_rawDescOnce sync.Once
@@ -795,11 +785,11 @@ var file_scheduler_proto_goTypes = []any{
 	(*HeartbeatResponse)(nil),      // 4: schedulerpb.HeartbeatResponse
 	(*AssignTaskRequest)(nil),      // 5: schedulerpb.AssignTaskRequest
 	(*TaskAssignment)(nil),         // 6: schedulerpb.TaskAssignment
-	(*RenewLeaseRequest)(nil),      // 7: schedulerpb.RenewLeaseRequest
-	(*RenewLeaseResponse)(nil),     // 8: schedulerpb.RenewLeaseResponse
-	(*ReportStartedRequest)(nil),   // 9: schedulerpb.ReportStartedRequest
-	(*ReportCompletedRequest)(nil), // 10: schedulerpb.ReportCompletedRequest
-	(*ReportFailedRequest)(nil),    // 11: schedulerpb.ReportFailedRequest
+	(*ReportStartedRequest)(nil),   // 7: schedulerpb.ReportStartedRequest
+	(*ReportCompletedRequest)(nil), // 8: schedulerpb.ReportCompletedRequest
+	(*ReportFailedRequest)(nil),    // 9: schedulerpb.ReportFailedRequest
+	(*RenewLeaseRequest)(nil),      // 10: schedulerpb.RenewLeaseRequest
+	(*RenewLeaseResponse)(nil),     // 11: schedulerpb.RenewLeaseResponse
 	(*Empty)(nil),                  // 12: schedulerpb.Empty
 }
 var file_scheduler_proto_depIdxs = []int32{
@@ -807,17 +797,17 @@ var file_scheduler_proto_depIdxs = []int32{
 	1,  // 1: schedulerpb.SchedulerWorker.RegisterWorker:input_type -> schedulerpb.RegisterWorkerRequest
 	3,  // 2: schedulerpb.SchedulerWorker.Heartbeat:input_type -> schedulerpb.HeartbeatRequest
 	5,  // 3: schedulerpb.SchedulerWorker.AssignTask:input_type -> schedulerpb.AssignTaskRequest
-	7,  // 4: schedulerpb.SchedulerWorker.RenewLease:input_type -> schedulerpb.RenewLeaseRequest
-	9,  // 5: schedulerpb.SchedulerWorker.ReportStarted:input_type -> schedulerpb.ReportStartedRequest
-	10, // 6: schedulerpb.SchedulerWorker.ReportCompleted:input_type -> schedulerpb.ReportCompletedRequest
-	11, // 7: schedulerpb.SchedulerWorker.ReportFailed:input_type -> schedulerpb.ReportFailedRequest
+	7,  // 4: schedulerpb.SchedulerWorker.ReportStarted:input_type -> schedulerpb.ReportStartedRequest
+	8,  // 5: schedulerpb.SchedulerWorker.ReportCompleted:input_type -> schedulerpb.ReportCompletedRequest
+	9,  // 6: schedulerpb.SchedulerWorker.ReportFailed:input_type -> schedulerpb.ReportFailedRequest
+	10, // 7: schedulerpb.SchedulerWorker.RenewLease:input_type -> schedulerpb.RenewLeaseRequest
 	2,  // 8: schedulerpb.SchedulerWorker.RegisterWorker:output_type -> schedulerpb.RegisterWorkerResponse
 	4,  // 9: schedulerpb.SchedulerWorker.Heartbeat:output_type -> schedulerpb.HeartbeatResponse
 	6,  // 10: schedulerpb.SchedulerWorker.AssignTask:output_type -> schedulerpb.TaskAssignment
-	8,  // 11: schedulerpb.SchedulerWorker.RenewLease:output_type -> schedulerpb.RenewLeaseResponse
-	12, // 12: schedulerpb.SchedulerWorker.ReportStarted:output_type -> schedulerpb.Empty
-	12, // 13: schedulerpb.SchedulerWorker.ReportCompleted:output_type -> schedulerpb.Empty
-	12, // 14: schedulerpb.SchedulerWorker.ReportFailed:output_type -> schedulerpb.Empty
+	12, // 11: schedulerpb.SchedulerWorker.ReportStarted:output_type -> schedulerpb.Empty
+	12, // 12: schedulerpb.SchedulerWorker.ReportCompleted:output_type -> schedulerpb.Empty
+	12, // 13: schedulerpb.SchedulerWorker.ReportFailed:output_type -> schedulerpb.Empty
+	11, // 14: schedulerpb.SchedulerWorker.RenewLease:output_type -> schedulerpb.RenewLeaseResponse
 	8,  // [8:15] is the sub-list for method output_type
 	1,  // [1:8] is the sub-list for method input_type
 	1,  // [1:1] is the sub-list for extension type_name

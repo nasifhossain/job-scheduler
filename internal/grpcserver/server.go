@@ -100,6 +100,9 @@ func (s *Server) ReportCompleted(ctx context.Context, req *schedulerpb.ReportCom
 	if err != nil {
 		return nil, err
 	}
+	if err := s.queue.ReleaseLease(ctx, req.GetTaskId(), req.GetWorkerId()); err != nil {
+		log.Printf("release lease for task %s: %v", req.GetTaskId(), err)
+	}
 	for _, child := range children {
 		if err := s.queue.EnqueueReady(ctx, child.ID, child.Priority); err != nil {
 			log.Printf("enqueue child task %s: %v", child.ID, err)
@@ -114,6 +117,21 @@ func (s *Server) ReportFailed(ctx context.Context, req *schedulerpb.ReportFailed
 	if err != nil {
 		return nil, err
 	}
+	if err := s.queue.ReleaseLease(ctx, req.GetTaskId(), req.GetWorkerId()); err != nil {
+		log.Printf("release lease for task %s: %v", req.GetTaskId(), err)
+	}
 	log.Printf("task failed: id=%s reason=%q cascaded_cancel=%d", req.GetTaskId(), req.GetFailureReason(), len(cancelled))
 	return &schedulerpb.Empty{}, nil
+}
+
+// RenewLease keeps a worker's ownership of a RUNNING task alive. It only
+// extends the TTL if the caller still holds the lease — a worker that lost
+// and regained connectivity after another owner took over gets Granted:
+// false and should stop working on the task.
+func (s *Server) RenewLease(ctx context.Context, req *schedulerpb.RenewLeaseRequest) (*schedulerpb.RenewLeaseResponse, error) {
+	granted, err := s.queue.RenewLease(ctx, req.GetTaskId(), req.GetWorkerId(), redisstore.LeaseTTL)
+	if err != nil {
+		return nil, err
+	}
+	return &schedulerpb.RenewLeaseResponse{Granted: granted}, nil
 }

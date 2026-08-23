@@ -22,10 +22,10 @@ const (
 	SchedulerWorker_RegisterWorker_FullMethodName  = "/schedulerpb.SchedulerWorker/RegisterWorker"
 	SchedulerWorker_Heartbeat_FullMethodName       = "/schedulerpb.SchedulerWorker/Heartbeat"
 	SchedulerWorker_AssignTask_FullMethodName      = "/schedulerpb.SchedulerWorker/AssignTask"
-	SchedulerWorker_RenewLease_FullMethodName      = "/schedulerpb.SchedulerWorker/RenewLease"
 	SchedulerWorker_ReportStarted_FullMethodName   = "/schedulerpb.SchedulerWorker/ReportStarted"
 	SchedulerWorker_ReportCompleted_FullMethodName = "/schedulerpb.SchedulerWorker/ReportCompleted"
 	SchedulerWorker_ReportFailed_FullMethodName    = "/schedulerpb.SchedulerWorker/ReportFailed"
+	SchedulerWorker_RenewLease_FullMethodName      = "/schedulerpb.SchedulerWorker/RenewLease"
 )
 
 // SchedulerWorkerClient is the client API for SchedulerWorker service.
@@ -41,13 +41,14 @@ type SchedulerWorkerClient interface {
 	// after registering, and the scheduler pushes assignments down it as they
 	// are placed, instead of the worker polling.
 	AssignTask(ctx context.Context, in *AssignTaskRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TaskAssignment], error)
-	// RenewLease keeps a worker's ownership of a running task alive. A worker
-	// calls it on a timer while executing; missed renewals let the lease key
-	// expire in Redis, which is what makes the task eligible for recovery.
-	RenewLease(ctx context.Context, in *RenewLeaseRequest, opts ...grpc.CallOption) (*RenewLeaseResponse, error)
 	ReportStarted(ctx context.Context, in *ReportStartedRequest, opts ...grpc.CallOption) (*Empty, error)
 	ReportCompleted(ctx context.Context, in *ReportCompletedRequest, opts ...grpc.CallOption) (*Empty, error)
 	ReportFailed(ctx context.Context, in *ReportFailedRequest, opts ...grpc.CallOption) (*Empty, error)
+	// RenewLease keeps a worker's ownership of a RUNNING task's lease alive.
+	// A worker calls this periodically while executing; if it stops (crash,
+	// partition), the lease expires in Redis and the task becomes eligible
+	// for recovery.
+	RenewLease(ctx context.Context, in *RenewLeaseRequest, opts ...grpc.CallOption) (*RenewLeaseResponse, error)
 }
 
 type schedulerWorkerClient struct {
@@ -97,16 +98,6 @@ func (c *schedulerWorkerClient) AssignTask(ctx context.Context, in *AssignTaskRe
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type SchedulerWorker_AssignTaskClient = grpc.ServerStreamingClient[TaskAssignment]
 
-func (c *schedulerWorkerClient) RenewLease(ctx context.Context, in *RenewLeaseRequest, opts ...grpc.CallOption) (*RenewLeaseResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(RenewLeaseResponse)
-	err := c.cc.Invoke(ctx, SchedulerWorker_RenewLease_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *schedulerWorkerClient) ReportStarted(ctx context.Context, in *ReportStartedRequest, opts ...grpc.CallOption) (*Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Empty)
@@ -137,6 +128,16 @@ func (c *schedulerWorkerClient) ReportFailed(ctx context.Context, in *ReportFail
 	return out, nil
 }
 
+func (c *schedulerWorkerClient) RenewLease(ctx context.Context, in *RenewLeaseRequest, opts ...grpc.CallOption) (*RenewLeaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RenewLeaseResponse)
+	err := c.cc.Invoke(ctx, SchedulerWorker_RenewLease_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SchedulerWorkerServer is the server API for SchedulerWorker service.
 // All implementations must embed UnimplementedSchedulerWorkerServer
 // for forward compatibility.
@@ -150,13 +151,14 @@ type SchedulerWorkerServer interface {
 	// after registering, and the scheduler pushes assignments down it as they
 	// are placed, instead of the worker polling.
 	AssignTask(*AssignTaskRequest, grpc.ServerStreamingServer[TaskAssignment]) error
-	// RenewLease keeps a worker's ownership of a running task alive. A worker
-	// calls it on a timer while executing; missed renewals let the lease key
-	// expire in Redis, which is what makes the task eligible for recovery.
-	RenewLease(context.Context, *RenewLeaseRequest) (*RenewLeaseResponse, error)
 	ReportStarted(context.Context, *ReportStartedRequest) (*Empty, error)
 	ReportCompleted(context.Context, *ReportCompletedRequest) (*Empty, error)
 	ReportFailed(context.Context, *ReportFailedRequest) (*Empty, error)
+	// RenewLease keeps a worker's ownership of a RUNNING task's lease alive.
+	// A worker calls this periodically while executing; if it stops (crash,
+	// partition), the lease expires in Redis and the task becomes eligible
+	// for recovery.
+	RenewLease(context.Context, *RenewLeaseRequest) (*RenewLeaseResponse, error)
 	mustEmbedUnimplementedSchedulerWorkerServer()
 }
 
@@ -176,9 +178,6 @@ func (UnimplementedSchedulerWorkerServer) Heartbeat(context.Context, *HeartbeatR
 func (UnimplementedSchedulerWorkerServer) AssignTask(*AssignTaskRequest, grpc.ServerStreamingServer[TaskAssignment]) error {
 	return status.Error(codes.Unimplemented, "method AssignTask not implemented")
 }
-func (UnimplementedSchedulerWorkerServer) RenewLease(context.Context, *RenewLeaseRequest) (*RenewLeaseResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method RenewLease not implemented")
-}
 func (UnimplementedSchedulerWorkerServer) ReportStarted(context.Context, *ReportStartedRequest) (*Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportStarted not implemented")
 }
@@ -187,6 +186,9 @@ func (UnimplementedSchedulerWorkerServer) ReportCompleted(context.Context, *Repo
 }
 func (UnimplementedSchedulerWorkerServer) ReportFailed(context.Context, *ReportFailedRequest) (*Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportFailed not implemented")
+}
+func (UnimplementedSchedulerWorkerServer) RenewLease(context.Context, *RenewLeaseRequest) (*RenewLeaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RenewLease not implemented")
 }
 func (UnimplementedSchedulerWorkerServer) mustEmbedUnimplementedSchedulerWorkerServer() {}
 func (UnimplementedSchedulerWorkerServer) testEmbeddedByValue()                         {}
@@ -256,24 +258,6 @@ func _SchedulerWorker_AssignTask_Handler(srv interface{}, stream grpc.ServerStre
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type SchedulerWorker_AssignTaskServer = grpc.ServerStreamingServer[TaskAssignment]
 
-func _SchedulerWorker_RenewLease_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RenewLeaseRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SchedulerWorkerServer).RenewLease(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SchedulerWorker_RenewLease_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SchedulerWorkerServer).RenewLease(ctx, req.(*RenewLeaseRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _SchedulerWorker_ReportStarted_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ReportStartedRequest)
 	if err := dec(in); err != nil {
@@ -328,6 +312,24 @@ func _SchedulerWorker_ReportFailed_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SchedulerWorker_RenewLease_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenewLeaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SchedulerWorkerServer).RenewLease(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SchedulerWorker_RenewLease_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SchedulerWorkerServer).RenewLease(ctx, req.(*RenewLeaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SchedulerWorker_ServiceDesc is the grpc.ServiceDesc for SchedulerWorker service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -344,10 +346,6 @@ var SchedulerWorker_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _SchedulerWorker_Heartbeat_Handler,
 		},
 		{
-			MethodName: "RenewLease",
-			Handler:    _SchedulerWorker_RenewLease_Handler,
-		},
-		{
 			MethodName: "ReportStarted",
 			Handler:    _SchedulerWorker_ReportStarted_Handler,
 		},
@@ -358,6 +356,10 @@ var SchedulerWorker_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportFailed",
 			Handler:    _SchedulerWorker_ReportFailed_Handler,
+		},
+		{
+			MethodName: "RenewLease",
+			Handler:    _SchedulerWorker_RenewLease_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

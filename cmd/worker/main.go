@@ -85,6 +85,10 @@ func runTask(ctx context.Context, client schedulerpb.SchedulerWorkerClient, work
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	stopRenewal := make(chan struct{})
+	go renewLeaseLoop(ctx, client, workerID, a.GetTaskId(), stopRenewal)
+	defer close(stopRenewal)
+
 	cmd := exec.CommandContext(runCtx, "sh", "-c", a.GetCommand())
 	output, runErr := cmd.CombinedOutput()
 	logOutput(a.GetTaskId(), output)
@@ -121,6 +125,33 @@ func logOutput(taskID string, output []byte) {
 		return
 	}
 	io.WriteString(log.Writer(), "["+taskID+"] "+string(output)+"\n")
+}
+
+// renewLeaseLoop renews a running task's lease roughly every LeaseTTL/3 (the
+// same 5s cadence redisstore.LeaseTTL=15s is sized around) until the task
+// finishes. If the scheduler ever stops granting renewal — because the
+// lease already expired and was reassigned elsewhere — that's logged but
+// intentionally not fatal here: the in-flight command still finishes
+// locally, and whichever report lands (this worker's or the new owner's)
+// will win in Postgres.
+func renewLeaseLoop(ctx context.Context, client schedulerpb.SchedulerWorkerClient, workerID, taskID string, stop <-chan struct{}) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			resp, err := client.RenewLease(ctx, &schedulerpb.RenewLeaseRequest{WorkerId: workerID, TaskId: taskID})
+			if err != nil {
+				log.Printf("lease renewal failed for task %s: %v", taskID, err)
+				continue
+			}
+			if !resp.GetGranted() {
+				log.Printf("WARNING: lease for task %s no longer granted to this worker", taskID)
+			}
+		}
+	}
 }
 
 func heartbeatLoop(ctx context.Context, client schedulerpb.SchedulerWorkerClient, workerID string) {
