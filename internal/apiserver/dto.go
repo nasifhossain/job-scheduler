@@ -24,6 +24,9 @@ type createTaskInput struct {
 	GPUUnits   int32    `json:"gpu_units"`
 	TimeoutSec int32    `json:"timeout_sec"`
 	MaxRetries int32    `json:"max_retries"`
+	// Image is the Docker image the command runs in. Optional — empty means
+	// the worker falls back to its own configured default image.
+	Image string `json:"image"`
 }
 
 // --- responses ---
@@ -68,6 +71,7 @@ type taskResponse struct {
 	AttemptCount int32      `json:"attempt_count"`
 	CreatedAt    time.Time  `json:"created_at"`
 	NextRetryAt  *time.Time `json:"next_retry_at,omitempty"`
+	Image        *string    `json:"image,omitempty"`
 	DependsOn    []string   `json:"depends_on"`
 }
 
@@ -90,6 +94,7 @@ func toTaskResponse(t *postgres.Task) taskResponse {
 		AttemptCount: t.AttemptCount,
 		CreatedAt:    t.CreatedAt,
 		NextRetryAt:  t.NextRetryAt,
+		Image:        t.Image,
 		DependsOn:    dependsOn,
 	}
 }

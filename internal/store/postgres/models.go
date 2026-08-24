@@ -27,6 +27,7 @@ type Task struct {
 	AttemptCount int32
 	CreatedAt    time.Time
 	NextRetryAt  *time.Time
+	Image        *string
 	DependsOn    []string
 }
 
@@ -53,4 +54,5 @@ type TaskInput struct {
 	GPUUnits   int32
 	TimeoutSec int32
 	MaxRetries int32
+	Image      string
 }

@@ -302,13 +302,17 @@ func (x *AssignTaskRequest) GetWorkerId() string {
 }
 
 type TaskAssignment struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TaskId        string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	JobId         string                 `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
-	TaskKey       string                 `protobuf:"bytes,3,opt,name=task_key,json=taskKey,proto3" json:"task_key,omitempty"`
-	Command       string                 `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
-	AttemptNo     int32                  `protobuf:"varint,5,opt,name=attempt_no,json=attemptNo,proto3" json:"attempt_no,omitempty"`
-	TimeoutSec    int32                  `protobuf:"varint,6,opt,name=timeout_sec,json=timeoutSec,proto3" json:"timeout_sec,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	TaskId     string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	JobId      string                 `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	TaskKey    string                 `protobuf:"bytes,3,opt,name=task_key,json=taskKey,proto3" json:"task_key,omitempty"`
+	Command    string                 `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
+	AttemptNo  int32                  `protobuf:"varint,5,opt,name=attempt_no,json=attemptNo,proto3" json:"attempt_no,omitempty"`
+	TimeoutSec int32                  `protobuf:"varint,6,opt,name=timeout_sec,json=timeoutSec,proto3" json:"timeout_sec,omitempty"`
+	// Docker image to run the command in. Empty means the worker should fall
+	// back to its own configured default image.
+	Image         string    `protobuf:"bytes,7,opt,name=image,proto3" json:"image,omitempty"`
+	Resources     *Capacity `protobuf:"bytes,8,opt,name=resources,proto3" json:"resources,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -383,6 +387,20 @@ func (x *TaskAssignment) GetTimeoutSec() int32 {
 		return x.TimeoutSec
 	}
 	return 0
+}
+
+func (x *TaskAssignment) GetImage() string {
+	if x != nil {
+		return x.Image
+	}
+	return ""
+}
+
+func (x *TaskAssignment) GetResources() *Capacity {
+	if x != nil {
+		return x.Resources
+	}
+	return nil
 }
 
 type ReportStartedRequest struct {
@@ -511,6 +529,7 @@ type ReportFailedRequest struct {
 	TaskId        string                 `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
 	FailureReason string                 `protobuf:"bytes,3,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`
 	ExitCode      int32                  `protobuf:"varint,4,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	LogUri        string                 `protobuf:"bytes,5,opt,name=log_uri,json=logUri,proto3" json:"log_uri,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -571,6 +590,13 @@ func (x *ReportFailedRequest) GetExitCode() int32 {
 		return x.ExitCode
 	}
 	return 0
+}
+
+func (x *ReportFailedRequest) GetLogUri() string {
+	if x != nil {
+		return x.LogUri
+	}
+	return ""
 }
 
 type RenewLeaseRequest struct {
@@ -724,7 +750,7 @@ const file_scheduler_proto_rawDesc = "" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\x13\n" +
 	"\x11HeartbeatResponse\"0\n" +
 	"\x11AssignTaskRequest\x12\x1b\n" +
-	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\xb5\x01\n" +
+	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\x80\x02\n" +
 	"\x0eTaskAssignment\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x15\n" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x19\n" +
@@ -733,7 +759,9 @@ const file_scheduler_proto_rawDesc = "" +
 	"\n" +
 	"attempt_no\x18\x05 \x01(\x05R\tattemptNo\x12\x1f\n" +
 	"\vtimeout_sec\x18\x06 \x01(\x05R\n" +
-	"timeoutSec\"L\n" +
+	"timeoutSec\x12\x14\n" +
+	"\x05image\x18\a \x01(\tR\x05image\x123\n" +
+	"\tresources\x18\b \x01(\v2\x15.schedulerpb.CapacityR\tresources\"L\n" +
 	"\x14ReportStartedRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\"\x84\x01\n" +
@@ -741,12 +769,13 @@ const file_scheduler_proto_rawDesc = "" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12\x1b\n" +
 	"\texit_code\x18\x03 \x01(\x05R\bexitCode\x12\x17\n" +
-	"\alog_uri\x18\x04 \x01(\tR\x06logUri\"\x8f\x01\n" +
+	"\alog_uri\x18\x04 \x01(\tR\x06logUri\"\xa8\x01\n" +
 	"\x13ReportFailedRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12%\n" +
 	"\x0efailure_reason\x18\x03 \x01(\tR\rfailureReason\x12\x1b\n" +
-	"\texit_code\x18\x04 \x01(\x05R\bexitCode\"I\n" +
+	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x17\n" +
+	"\alog_uri\x18\x05 \x01(\tR\x06logUri\"I\n" +
 	"\x11RenewLeaseRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\".\n" +
@@ -794,25 +823,26 @@ var file_scheduler_proto_goTypes = []any{
 }
 var file_scheduler_proto_depIdxs = []int32{
 	0,  // 0: schedulerpb.RegisterWorkerRequest.capacity:type_name -> schedulerpb.Capacity
-	1,  // 1: schedulerpb.SchedulerWorker.RegisterWorker:input_type -> schedulerpb.RegisterWorkerRequest
-	3,  // 2: schedulerpb.SchedulerWorker.Heartbeat:input_type -> schedulerpb.HeartbeatRequest
-	5,  // 3: schedulerpb.SchedulerWorker.AssignTask:input_type -> schedulerpb.AssignTaskRequest
-	7,  // 4: schedulerpb.SchedulerWorker.ReportStarted:input_type -> schedulerpb.ReportStartedRequest
-	8,  // 5: schedulerpb.SchedulerWorker.ReportCompleted:input_type -> schedulerpb.ReportCompletedRequest
-	9,  // 6: schedulerpb.SchedulerWorker.ReportFailed:input_type -> schedulerpb.ReportFailedRequest
-	10, // 7: schedulerpb.SchedulerWorker.RenewLease:input_type -> schedulerpb.RenewLeaseRequest
-	2,  // 8: schedulerpb.SchedulerWorker.RegisterWorker:output_type -> schedulerpb.RegisterWorkerResponse
-	4,  // 9: schedulerpb.SchedulerWorker.Heartbeat:output_type -> schedulerpb.HeartbeatResponse
-	6,  // 10: schedulerpb.SchedulerWorker.AssignTask:output_type -> schedulerpb.TaskAssignment
-	12, // 11: schedulerpb.SchedulerWorker.ReportStarted:output_type -> schedulerpb.Empty
-	12, // 12: schedulerpb.SchedulerWorker.ReportCompleted:output_type -> schedulerpb.Empty
-	12, // 13: schedulerpb.SchedulerWorker.ReportFailed:output_type -> schedulerpb.Empty
-	11, // 14: schedulerpb.SchedulerWorker.RenewLease:output_type -> schedulerpb.RenewLeaseResponse
-	8,  // [8:15] is the sub-list for method output_type
-	1,  // [1:8] is the sub-list for method input_type
-	1,  // [1:1] is the sub-list for extension type_name
-	1,  // [1:1] is the sub-list for extension extendee
-	0,  // [0:1] is the sub-list for field type_name
+	0,  // 1: schedulerpb.TaskAssignment.resources:type_name -> schedulerpb.Capacity
+	1,  // 2: schedulerpb.SchedulerWorker.RegisterWorker:input_type -> schedulerpb.RegisterWorkerRequest
+	3,  // 3: schedulerpb.SchedulerWorker.Heartbeat:input_type -> schedulerpb.HeartbeatRequest
+	5,  // 4: schedulerpb.SchedulerWorker.AssignTask:input_type -> schedulerpb.AssignTaskRequest
+	7,  // 5: schedulerpb.SchedulerWorker.ReportStarted:input_type -> schedulerpb.ReportStartedRequest
+	8,  // 6: schedulerpb.SchedulerWorker.ReportCompleted:input_type -> schedulerpb.ReportCompletedRequest
+	9,  // 7: schedulerpb.SchedulerWorker.ReportFailed:input_type -> schedulerpb.ReportFailedRequest
+	10, // 8: schedulerpb.SchedulerWorker.RenewLease:input_type -> schedulerpb.RenewLeaseRequest
+	2,  // 9: schedulerpb.SchedulerWorker.RegisterWorker:output_type -> schedulerpb.RegisterWorkerResponse
+	4,  // 10: schedulerpb.SchedulerWorker.Heartbeat:output_type -> schedulerpb.HeartbeatResponse
+	6,  // 11: schedulerpb.SchedulerWorker.AssignTask:output_type -> schedulerpb.TaskAssignment
+	12, // 12: schedulerpb.SchedulerWorker.ReportStarted:output_type -> schedulerpb.Empty
+	12, // 13: schedulerpb.SchedulerWorker.ReportCompleted:output_type -> schedulerpb.Empty
+	12, // 14: schedulerpb.SchedulerWorker.ReportFailed:output_type -> schedulerpb.Empty
+	11, // 15: schedulerpb.SchedulerWorker.RenewLease:output_type -> schedulerpb.RenewLeaseResponse
+	9,  // [9:16] is the sub-list for method output_type
+	2,  // [2:9] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_scheduler_proto_init() }

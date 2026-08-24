@@ -41,16 +41,25 @@ func (s *Store) CreateJob(ctx context.Context, name string, submittedBy string, 
 		if len(t.DependsOn) == 0 {
 			status = "READY"
 		}
+		var imageArg any
+		if t.Image != "" {
+			imageArg = t.Image
+		}
+
 		var taskID string
 		err = tx.QueryRow(ctx, `
-			INSERT INTO tasks (job_id, task_key, command, status, priority, cpu_millis, memory_mb, gpu_units, timeout_sec, max_retries)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			INSERT INTO tasks (job_id, task_key, command, status, priority, cpu_millis, memory_mb, gpu_units, timeout_sec, max_retries, image)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 			RETURNING id
-		`, jobID, t.TaskKey, t.Command, status, t.Priority, t.CPUMillis, t.MemoryMB, t.GPUUnits, t.TimeoutSec, t.MaxRetries).Scan(&taskID)
+		`, jobID, t.TaskKey, t.Command, status, t.Priority, t.CPUMillis, t.MemoryMB, t.GPUUnits, t.TimeoutSec, t.MaxRetries, imageArg).Scan(&taskID)
 		if err != nil {
 			return "", nil, fmt.Errorf("insert task %q: %w", t.TaskKey, err)
 		}
 		taskIDs[t.TaskKey] = taskID
+		var image *string
+		if t.Image != "" {
+			image = &t.Image
+		}
 		created[i] = Task{
 			ID:         taskID,
 			JobID:      jobID,
@@ -63,6 +72,7 @@ func (s *Store) CreateJob(ctx context.Context, name string, submittedBy string, 
 			GPUUnits:   t.GPUUnits,
 			TimeoutSec: t.TimeoutSec,
 			MaxRetries: t.MaxRetries,
+			Image:      image,
 			DependsOn:  t.DependsOn,
 		}
 	}

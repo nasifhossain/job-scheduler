@@ -72,6 +72,7 @@ func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 			GPUUnits:   t.GPUUnits,
 			TimeoutSec: t.TimeoutSec,
 			MaxRetries: t.MaxRetries,
+			Image:      t.Image,
 		}
 	}
 

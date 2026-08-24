@@ -11,6 +11,8 @@
 #   # machine's declared capacity.
 #   docker compose -f deploy/worker-compose.yml --env-file deploy/worker.env up -d --build --scale worker=5
 
+name: job-scheduler-worker
+
 services:
   # No container_name — a fixed name conflicts with running more than one
   # replica on the same machine.
@@ -28,5 +30,20 @@ services:
       WORKER_CPU_MILLIS: ${WORKER_CPU_MILLIS:-4000}
       WORKER_MEMORY_MB: ${WORKER_MEMORY_MB:-8192}
       WORKER_GPU_UNITS: ${WORKER_GPU_UNITS:-0}
+      WORKER_DEFAULT_IMAGE: ${WORKER_DEFAULT_IMAGE:-alpine:3.20}
+      # Same reasoning as SCHEDULER_GRPC_ADDR: no default, must point at
+      # wherever MinIO/S3 actually runs, reachable from this machine. Leave
+      # unset entirely to disable log upload (logs still go to this
+      # container's own stdout either way).
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-task-logs}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-0}
+    volumes:
+      # Docker-outside-of-docker: the worker talks to the host's Docker
+      # daemon over its socket to run each task in its own container,
+      # rather than needing Docker-in-Docker.
+      - /var/run/docker.sock:/var/run/docker.sock
     deploy:
       replicas: ${WORKER_REPLICAS:-3}

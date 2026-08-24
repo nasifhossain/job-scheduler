@@ -1,3 +1,5 @@
+name: job-scheduler-infra
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -42,6 +44,25 @@ services:
       timeout: 5s
       retries: 10
 
+  minio:
+    image: minio/minio:latest
+    container_name: job-scheduler-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # web console
+    volumes:
+      - job-scheduler-miniodata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   apiserver:
     container_name: job-scheduler-apiserver
     build:
@@ -64,3 +85,4 @@ services:
 volumes:
   job-scheduler-pgdata:
   job-scheduler-redisdata:
+  job-scheduler-miniodata:

@@ -91,6 +91,10 @@ func (s *Server) Dispatch(ctx context.Context, taskID string) error {
 		log.Printf("WARNING: task %s already had an active lease at dispatch time", task.ID)
 	}
 
+	var image string
+	if task.Image != nil {
+		image = *task.Image
+	}
 	assignment := &schedulerpb.TaskAssignment{
 		TaskId:     task.ID,
 		JobId:      task.JobID,
@@ -98,6 +102,12 @@ func (s *Server) Dispatch(ctx context.Context, taskID string) error {
 		Command:    task.Command,
 		AttemptNo:  attemptNo,
 		TimeoutSec: task.TimeoutSec,
+		Image:      image,
+		Resources: &schedulerpb.Capacity{
+			CpuMillis: task.CPUMillis,
+			MemoryMb:  task.MemoryMB,
+			GpuUnits:  task.GPUUnits,
+		},
 	}
 
 	// The attempt is already recorded RUNNING, and capacity already claimed,

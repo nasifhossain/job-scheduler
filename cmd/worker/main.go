@@ -2,24 +2,31 @@ package main
 
 import (
 	"context"
-	"io"
 	"log"
 	"os"
-	"os/exec"
 	"strconv"
 	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/nasifhossain/job-scheduler/internal/logstore"
 	"github.com/nasifhossain/job-scheduler/internal/schedulerpb"
+	"github.com/nasifhossain/job-scheduler/internal/taskrunner"
 )
+
+type worker struct {
+	client schedulerpb.SchedulerWorkerClient
+	runner *taskrunner.Runner
+	logs   *logstore.Store // nil if log upload is disabled
+}
 
 func main() {
 	schedulerAddr := envOr("SCHEDULER_GRPC_ADDR", "localhost:50051")
 	cpuMillis := envInt("WORKER_CPU_MILLIS", 4000)
 	memoryMB := envInt("WORKER_MEMORY_MB", 8192)
 	gpuUnits := envInt("WORKER_GPU_UNITS", 0)
+	defaultImage := envOr("WORKER_DEFAULT_IMAGE", "alpine:3.20")
 
 	hostname, err := os.Hostname()
 	if err != nil {
@@ -29,12 +36,38 @@ func main() {
 		hostname = v
 	}
 
+	runner, err := taskrunner.New(defaultImage)
+	if err != nil {
+		log.Fatalf("failed to create docker task runner: %v", err)
+	}
+	defer runner.Close()
+
+	var logs *logstore.Store
+	if endpoint := os.Getenv("MINIO_ENDPOINT"); endpoint != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		logs, err = logstore.New(ctx, endpoint,
+			envOr("MINIO_ACCESS_KEY", "minioadmin"),
+			envOr("MINIO_SECRET_KEY", "minioadmin"),
+			envOr("MINIO_BUCKET", "task-logs"),
+			envInt("MINIO_USE_SSL", 0) != 0,
+		)
+		cancel()
+		if err != nil {
+			log.Fatalf("failed to connect to log storage at %s: %v", endpoint, err)
+		}
+		log.Printf("log storage: uploading task logs to %s", endpoint)
+	} else {
+		log.Printf("log storage: MINIO_ENDPOINT not set, task logs will only go to this worker's own log stream")
+	}
+
 	conn, err := grpc.NewClient(schedulerAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		log.Fatalf("failed to dial scheduler at %s: %v", schedulerAddr, err)
 	}
 	defer conn.Close()
 	client := schedulerpb.NewSchedulerWorkerClient(conn)
+
+	w := &worker{client: client, runner: runner, logs: logs}
 
 	ctx := context.Background()
 
@@ -64,14 +97,14 @@ func main() {
 		if err != nil {
 			log.Fatalf("assignment stream closed: %v", err)
 		}
-		runTask(ctx, client, workerID, assignment)
+		w.runTask(ctx, workerID, assignment)
 	}
 }
 
-func runTask(ctx context.Context, client schedulerpb.SchedulerWorkerClient, workerID string, a *schedulerpb.TaskAssignment) {
+func (w *worker) runTask(ctx context.Context, workerID string, a *schedulerpb.TaskAssignment) {
 	log.Printf("received task %s (%s), attempt %d: %s", a.GetTaskId(), a.GetTaskKey(), a.GetAttemptNo(), a.GetCommand())
 
-	if _, err := client.ReportStarted(ctx, &schedulerpb.ReportStartedRequest{
+	if _, err := w.client.ReportStarted(ctx, &schedulerpb.ReportStartedRequest{
 		WorkerId: workerID,
 		TaskId:   a.GetTaskId(),
 	}); err != nil {
@@ -86,45 +119,69 @@ func runTask(ctx context.Context, client schedulerpb.SchedulerWorkerClient, work
 	defer cancel()
 
 	stopRenewal := make(chan struct{})
-	go renewLeaseLoop(ctx, client, workerID, a.GetTaskId(), stopRenewal)
+	go renewLeaseLoop(ctx, w.client, workerID, a.GetTaskId(), stopRenewal)
 	defer close(stopRenewal)
 
-	cmd := exec.CommandContext(runCtx, "sh", "-c", a.GetCommand())
-	output, runErr := cmd.CombinedOutput()
-	logOutput(a.GetTaskId(), output)
+	resources := a.GetResources()
+	result, runErr := w.runner.Run(runCtx, a.GetImage(), a.GetCommand(), resources.GetCpuMillis(), resources.GetMemoryMb())
 
 	if runErr != nil {
-		exitCode := int32(-1)
-		if exitErr, ok := runErr.(*exec.ExitError); ok {
-			exitCode = int32(exitErr.ExitCode())
-		}
-		if _, err := client.ReportFailed(ctx, &schedulerpb.ReportFailedRequest{
+		// The container never produced a result (couldn't pull the image,
+		// couldn't create/start it, etc.) — there's no output to upload.
+		if _, err := w.client.ReportFailed(ctx, &schedulerpb.ReportFailedRequest{
 			WorkerId:      workerID,
 			TaskId:        a.GetTaskId(),
 			FailureReason: runErr.Error(),
-			ExitCode:      exitCode,
+			ExitCode:      -1,
 		}); err != nil {
 			log.Printf("ReportFailed failed for task %s: %v", a.GetTaskId(), err)
 		}
 		return
 	}
 
-	if _, err := client.ReportCompleted(ctx, &schedulerpb.ReportCompletedRequest{
+	logURI := w.uploadLog(ctx, a.GetTaskId(), a.GetAttemptNo(), result.Output)
+
+	if result.ExitCode != 0 {
+		if _, err := w.client.ReportFailed(ctx, &schedulerpb.ReportFailedRequest{
+			WorkerId:      workerID,
+			TaskId:        a.GetTaskId(),
+			FailureReason: "container exited non-zero",
+			ExitCode:      int32(result.ExitCode),
+			LogUri:        logURI,
+		}); err != nil {
+			log.Printf("ReportFailed failed for task %s: %v", a.GetTaskId(), err)
+		}
+		return
+	}
+
+	if _, err := w.client.ReportCompleted(ctx, &schedulerpb.ReportCompletedRequest{
 		WorkerId: workerID,
 		TaskId:   a.GetTaskId(),
 		ExitCode: 0,
+		LogUri:   logURI,
 	}); err != nil {
 		log.Printf("ReportCompleted failed for task %s: %v", a.GetTaskId(), err)
 	}
 }
 
-// logOutput streams the task's combined stdout/stderr to this process's own
-// log. Shipping it to object storage instead is Milestone 6.
-func logOutput(taskID string, output []byte) {
-	if len(output) == 0 {
-		return
+// uploadLog ships output to object storage if configured, and always echoes
+// it to this worker's own log stream regardless — the local copy is free
+// and useful for `docker logs` debugging even when the durable copy exists.
+func (w *worker) uploadLog(ctx context.Context, taskID string, attemptNo int32, output []byte) string {
+	if len(output) > 0 {
+		log.Printf("[%s] %s", taskID, output)
 	}
-	io.WriteString(log.Writer(), "["+taskID+"] "+string(output)+"\n")
+	if w.logs == nil {
+		return ""
+	}
+	uploadCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	uri, err := w.logs.UploadLog(uploadCtx, taskID, attemptNo, output)
+	if err != nil {
+		log.Printf("failed to upload log for task %s: %v", taskID, err)
+		return ""
+	}
+	return uri
 }
 
 // renewLeaseLoop renews a running task's lease roughly every LeaseTTL/3 (the

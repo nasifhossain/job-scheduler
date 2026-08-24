@@ -13,7 +13,7 @@ import (
 const taskSelect = `
 	SELECT t.id, t.job_id, t.task_key, t.command, t.status, t.priority,
 	       t.cpu_millis, t.memory_mb, t.gpu_units, t.timeout_sec, t.max_retries,
-	       t.attempt_count, t.created_at, t.next_retry_at,
+	       t.attempt_count, t.created_at, t.next_retry_at, t.image,
 	       COALESCE(array_agg(dep.task_key) FILTER (WHERE dep.task_key IS NOT NULL), '{}')
 	FROM tasks t
 	LEFT JOIN task_dependencies td ON td.task_id = t.id
@@ -25,7 +25,7 @@ func scanTaskRow(row interface {
 }, t *Task) error {
 	return row.Scan(&t.ID, &t.JobID, &t.TaskKey, &t.Command, &t.Status, &t.Priority,
 		&t.CPUMillis, &t.MemoryMB, &t.GPUUnits, &t.TimeoutSec, &t.MaxRetries,
-		&t.AttemptCount, &t.CreatedAt, &t.NextRetryAt, &t.DependsOn)
+		&t.AttemptCount, &t.CreatedAt, &t.NextRetryAt, &t.Image, &t.DependsOn)
 }
 
 func scanTask(row pgx.Row) (*Task, error) {

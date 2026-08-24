@@ -59,6 +59,10 @@ message TaskAssignment {
   string command = 4;
   int32 attempt_no = 5;
   int32 timeout_sec = 6;
+  // Docker image to run the command in. Empty means the worker should fall
+  // back to its own configured default image.
+  string image = 7;
+  Capacity resources = 8;
 }
 
 message ReportStartedRequest {
@@ -78,6 +82,7 @@ message ReportFailedRequest {
   string task_id = 2;
   string failure_reason = 3;
   int32 exit_code = 4;
+  string log_uri = 5;
 }
 
 message RenewLeaseRequest {
