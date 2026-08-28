@@ -4,3 +4,4 @@
 deploy/.env
 deploy/worker.env
 deploy/scheduler.env
+deploy/generator.env
