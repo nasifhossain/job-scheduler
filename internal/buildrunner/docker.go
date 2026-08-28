@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
@@ -21,10 +22,22 @@ import (
 
 // langSpec is one language's build recipe: the image its toolchain lives in,
 // the source path to copy the uploaded file to inside the container, the
-// shell command that compiles/bundles it, and where that command leaves the
-// resulting artifact.
+// shell command that compiles/bundles it (may contain the {{ARCH}}
+// placeholder, substituted with the runner's target arch), and where that
+// command leaves the resulting artifact.
+//
+// execImage is the image the *compiled artifact* needs to run in — usually
+// empty, meaning "runs anywhere" (a genuinely static binary), but set for
+// languages whose output is a dynamically-linked bootloader/interpreter
+// bundle (PyInstaller, pkg, a non-static native-image build): that binary
+// is linked against the build image's libc (glibc, for all of these), so
+// running it in the worker's musl-based default image (alpine) fails with
+// "exec: no such file or directory" — not a missing file, but the kernel
+// unable to find the ELF interpreter. Setting execImage tells the worker to
+// run this task in a libc-compatible image instead of its own default.
 type langSpec struct {
 	image      string
+	execImage  string
 	sourcePath string
 	outputPath string
 	command    string
@@ -56,21 +69,29 @@ var languages = map[string]langSpec{
 	},
 	"java": {
 		image:      "ghcr.io/graalvm/native-image-community:21",
+		execImage:  "ghcr.io/graalvm/native-image-community:21",
 		sourcePath: "/src/Main.java",
 		outputPath: "/out/bin",
 		command:    "mkdir -p /out /classes && javac /src/Main.java -d /classes && native-image -cp /classes Main /out/bin",
 	},
 	"python": {
 		image:      "python:3.12-slim",
+		execImage:  "python:3.12-slim",
 		sourcePath: "/src/main.py",
 		outputPath: "/out/bin",
-		command:    "pip install --quiet pyinstaller && pyinstaller --onefile --distpath /out --name bin /src/main.py",
+		// PyInstaller shells out to objdump (from binutils) to inspect
+		// shared libraries when bundling — not present in the slim base
+		// image, so install it first.
+		command: "apt-get update -qq && apt-get install -y -qq --no-install-recommends binutils >/dev/null " +
+			"&& pip install --quiet pyinstaller " +
+			"&& pyinstaller --onefile --distpath /out --name bin /src/main.py",
 	},
 	"javascript": {
 		image:      "node:18",
+		execImage:  "node:18",
 		sourcePath: "/src/main.js",
 		outputPath: "/out/bin",
-		command:    "npm install -g @yao-pkg/pkg --silent && pkg /src/main.js --targets node18-linux-${GENERATOR_ARCH:-x64} --output /out/bin",
+		command:    "npm install -g @yao-pkg/pkg --silent && pkg /src/main.js --targets node18-linux-{{ARCH}} --output /out/bin",
 	},
 }
 
@@ -78,6 +99,13 @@ var languages = map[string]langSpec{
 func SupportedLanguages(language string) bool {
 	_, ok := languages[language]
 	return ok
+}
+
+// ExecImage returns the Docker image the given language's compiled
+// artifact needs to run in, or "" if it's self-contained (a static binary
+// that runs in any image, including the worker's own default).
+func ExecImage(language string) string {
+	return languages[language].execImage
 }
 
 type Result struct {
@@ -122,25 +150,27 @@ func (r *Runner) Build(ctx context.Context, language string, source []byte) (*Re
 	// runner's target platform locally, so ContainerCreate's image lookup
 	// by name finds that platform-specific record without needing to state
 	// it again.
+	command := strings.ReplaceAll(spec.command, "{{ARCH}}", nodeArch(r.platform))
 	resp, err := r.cli.ContainerCreate(ctx, &container.Config{
 		Image: spec.image,
-		Cmd:   []string{"sh", "-c", spec.command},
+		Cmd:   []string{"sh", "-c", command},
 	}, nil, nil, nil, "")
 	if err != nil {
 		return nil, fmt.Errorf("create container: %w", err)
 	}
 	containerID := resp.ID
-	cleanup := func() {
+	// The container has to survive through copyFromContainer at the end —
+	// the artifact only exists inside it until then — so removal is
+	// deferred here rather than left to startWaitCollect.
+	defer func() {
 		_ = r.cli.ContainerRemove(context.Background(), containerID, container.RemoveOptions{Force: true})
-	}
+	}()
 
 	tarball, err := tarSingleFile(spec.sourcePath, source)
 	if err != nil {
-		cleanup()
 		return nil, fmt.Errorf("build source tar: %w", err)
 	}
 	if err := r.cli.CopyToContainer(ctx, containerID, "/", tarball, container.CopyToContainerOptions{}); err != nil {
-		cleanup()
 		return nil, fmt.Errorf("copy source into container: %w", err)
 	}
 
@@ -160,6 +190,21 @@ func (r *Runner) Build(ctx context.Context, language string, source []byte) (*Re
 	return &Result{Binary: binary, Log: logOutput}, nil
 }
 
+// nodeArch maps a Docker platform string (e.g. "linux/arm64") to the arch
+// component pkg's --targets flag expects (e.g. "arm64"), which uses Node's
+// own naming rather than Docker's — they agree for arm64 but not always in
+// general, so this is an explicit table rather than a blind substring split.
+func nodeArch(platform string) string {
+	switch platform {
+	case "linux/arm64":
+		return "arm64"
+	case "linux/amd64":
+		return "x64"
+	default:
+		return "x64"
+	}
+}
+
 func (r *Runner) pull(ctx context.Context, imageName string) error {
 	pullReader, err := r.cli.ImagePull(ctx, imageName, image.PullOptions{Platform: r.platform})
 	if err != nil {
@@ -171,12 +216,10 @@ func (r *Runner) pull(ctx context.Context, imageName string) error {
 
 // startWaitCollect starts an already-created container, waits for it to
 // exit (or ctx to be cancelled), and returns its combined stdout/stderr and
-// exit code. The container is always removed afterward.
+// exit code. Unlike taskrunner's equivalent, it does NOT remove the
+// container — Build still needs to copyFromContainer it afterward; that
+// happens once in Build's own deferred cleanup instead.
 func (r *Runner) startWaitCollect(ctx context.Context, containerID string) ([]byte, int64, error) {
-	defer func() {
-		_ = r.cli.ContainerRemove(context.Background(), containerID, container.RemoveOptions{Force: true})
-	}()
-
 	if err := r.cli.ContainerStart(ctx, containerID, container.StartOptions{}); err != nil {
 		return nil, 0, fmt.Errorf("start container: %w", err)
 	}

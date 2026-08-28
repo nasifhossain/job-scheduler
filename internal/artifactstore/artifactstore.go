@@ -28,6 +28,14 @@ func New(endpoint, accessKey, secretKey string, useSSL bool) (*Store, error) {
 	client, err := minio.New(endpoint, &minio.Options{
 		Creds:  credentials.NewStaticV4(accessKey, secretKey, ""),
 		Secure: useSSL,
+		// Without a fixed region, PresignedPutObject calls GetBucketLocation
+		// against endpoint to determine one — a real network round trip that
+		// fails when this client's endpoint isn't actually reachable from
+		// here (e.g. apiserver's public-facing presign client, deliberately
+		// pointed at an address only external uploaders can reach). This is
+		// a single-region MinIO deployment, so pinning a region sidesteps
+		// that lookup entirely — presigning becomes pure local signing.
+		Region: "us-east-1",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create minio client: %w", err)

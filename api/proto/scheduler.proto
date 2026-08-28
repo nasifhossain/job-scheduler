@@ -153,6 +153,11 @@ message ReportBuildCompletedRequest {
   // s3://bucket/key reference to the build's captured stdout/stderr, for
   // debugging even a successful build (e.g. compiler warnings).
   string build_log_uri = 5;
+  // Docker image the worker must run this binary in — empty for a fully
+  // static binary (runs in the worker's own default image), set when the
+  // artifact is a dynamically-linked bootloader/interpreter bundle (e.g.
+  // PyInstaller, pkg) that needs a libc-compatible image to exec at all.
+  string image = 6;
 }
 
 message ReportBuildFailedRequest {

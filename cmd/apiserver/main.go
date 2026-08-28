@@ -53,23 +53,44 @@ func main() {
 	srv := apiserver.New(store, queue)
 
 	if endpoint := os.Getenv("MINIO_ENDPOINT"); endpoint != "" {
-		artifacts, err := artifactstore.New(endpoint,
-			envOr("MINIO_ACCESS_KEY", "minioadmin"),
-			envOr("MINIO_SECRET_KEY", "minioadmin"),
-			os.Getenv("MINIO_USE_SSL") == "1",
-		)
+		accessKey := envOr("MINIO_ACCESS_KEY", "minioadmin")
+		secretKey := envOr("MINIO_SECRET_KEY", "minioadmin")
+		useSSL := os.Getenv("MINIO_USE_SSL") == "1"
+
+		admin, err := artifactstore.New(endpoint, accessKey, secretKey, useSSL)
 		if err != nil {
 			log.Fatalf("failed to set up artifact store for %s: %v", endpoint, err)
 		}
 		bucket := envOr("MINIO_ARTIFACT_BUCKET", "task-binaries")
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		err = artifacts.EnsureBucket(ctx, bucket)
+		err = admin.EnsureBucket(ctx, bucket)
 		cancel()
 		if err != nil {
 			log.Fatalf("failed to ensure artifact bucket %q: %v", bucket, err)
 		}
-		srv = srv.WithArtifacts(artifacts, bucket)
-		log.Printf("artifact upload: presigning uploads into bucket %q at %s", bucket, endpoint)
+
+		// Presigned upload URLs are SigV4-signed against whatever endpoint
+		// constructs them — the client's Host header must match exactly what
+		// was signed, or MinIO rejects it with SignatureDoesNotMatch. That
+		// endpoint is MINIO_ENDPOINT (e.g. "minio:9000", reachable from
+		// apiserver's own container for EnsureBucket above) only if the
+		// uploading client is on the same compose network too; when it's an
+		// external client instead (a developer's machine, a browser, this
+		// repo's cmd/e2etest and cmd/smoketest), it needs the address *that
+		// client* can resolve — MINIO_PUBLIC_ENDPOINT, defaulting to
+		// MINIO_ENDPOINT when everything really is on one network. Signing
+		// doesn't require connectivity to this endpoint, so it's safe to
+		// point it somewhere apiserver itself can't reach.
+		publicEndpoint := envOr("MINIO_PUBLIC_ENDPOINT", endpoint)
+		presigner := admin
+		if publicEndpoint != endpoint {
+			presigner, err = artifactstore.New(publicEndpoint, accessKey, secretKey, useSSL)
+			if err != nil {
+				log.Fatalf("failed to set up public artifact store for %s: %v", publicEndpoint, err)
+			}
+		}
+		srv = srv.WithArtifacts(presigner, bucket)
+		log.Printf("artifact upload: presigning uploads into bucket %q for %s (bucket managed via %s)", bucket, publicEndpoint, endpoint)
 	} else {
 		log.Printf("artifact upload: MINIO_ENDPOINT not set, POST /artifacts/upload-url will return 503")
 	}

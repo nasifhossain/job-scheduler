@@ -153,6 +153,7 @@ func (g *generator) runBuild(ctx context.Context, builderID string, a *scheduler
 		BinaryUri:    binaryURI,
 		BinarySha256: sha,
 		BuildLogUri:  logURI,
+		Image:        buildrunner.ExecImage(a.GetLanguage()),
 	}); err != nil {
 		log.Printf("ReportBuildCompleted failed for task %s: %v", a.GetTaskId(), err)
 	}

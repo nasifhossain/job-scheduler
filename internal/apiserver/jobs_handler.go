@@ -135,14 +135,20 @@ func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for _, t := range created {
-		if t.Status != "READY" {
-			continue
-		}
-		if err := s.queue.EnqueueReady(r.Context(), t.ID, t.Priority); err != nil {
-			// Postgres is the source of truth and the task is already durably
-			// READY; a rebuild pass can recover a missed enqueue later, so this
-			// is logged rather than failing the request.
-			log.Printf("enqueue task %s: %v", t.ID, err)
+		switch t.Status {
+		case "READY":
+			if err := s.queue.EnqueueReady(r.Context(), t.ID, t.Priority); err != nil {
+				// Postgres is the source of truth and the task is already durably
+				// READY; a rebuild pass can recover a missed enqueue later, so this
+				// is logged rather than failing the request.
+				log.Printf("enqueue task %s: %v", t.ID, err)
+			}
+		case "AWAITING_BUILD":
+			if err := s.queue.EnqueueBuildReady(r.Context(), t.ID, t.Priority); err != nil {
+				// Same reasoning as above: durably AWAITING_BUILD in Postgres
+				// already, a rebuild pass recovers a missed enqueue later.
+				log.Printf("enqueue build task %s: %v", t.ID, err)
+			}
 		}
 	}
 

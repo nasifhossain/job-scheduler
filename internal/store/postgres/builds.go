@@ -54,7 +54,7 @@ func (s *Store) MarkBuildLost(ctx context.Context, taskID string) error {
 // satisfied) or PENDING (if not) — the same "no unmet deps" predicate
 // CompleteTaskSuccess uses to decide a child's readiness, just applied to
 // the task itself rather than propagated to children.
-func (s *Store) CompleteBuild(ctx context.Context, taskID, binaryURI, binarySHA256, buildLogURI string) (ready bool, err error) {
+func (s *Store) CompleteBuild(ctx context.Context, taskID, binaryURI, binarySHA256, buildLogURI, image string) (ready bool, err error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return false, err
@@ -67,6 +67,7 @@ func (s *Store) CompleteBuild(ctx context.Context, taskID, binaryURI, binarySHA2
 			binary_uri = $2,
 			binary_sha256 = $3,
 			build_log_uri = NULLIF($4, ''),
+			image = NULLIF($5, ''),
 			status = CASE
 				WHEN NOT EXISTS (
 					SELECT 1 FROM task_dependencies td
@@ -77,7 +78,7 @@ func (s *Store) CompleteBuild(ctx context.Context, taskID, binaryURI, binarySHA2
 			END
 		WHERE id = $1
 		RETURNING status
-	`, taskID, binaryURI, binarySHA256, buildLogURI).Scan(&status)
+	`, taskID, binaryURI, binarySHA256, buildLogURI, image).Scan(&status)
 	if err != nil {
 		return false, fmt.Errorf("complete build: %w", err)
 	}

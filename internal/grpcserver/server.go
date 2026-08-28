@@ -243,7 +243,7 @@ func (s *Server) ClaimBuild(req *schedulerpb.ClaimBuildRequest, stream scheduler
 // any other READY task, unaware its binary_uri came from a build rather
 // than a direct upload.
 func (s *Server) ReportBuildCompleted(ctx context.Context, req *schedulerpb.ReportBuildCompletedRequest) (*schedulerpb.Empty, error) {
-	ready, err := s.store.CompleteBuild(ctx, req.GetTaskId(), req.GetBinaryUri(), req.GetBinarySha256(), req.GetBuildLogUri())
+	ready, err := s.store.CompleteBuild(ctx, req.GetTaskId(), req.GetBinaryUri(), req.GetBinarySha256(), req.GetBuildLogUri(), req.GetImage())
 	if err != nil {
 		return nil, err
 	}

@@ -70,16 +70,28 @@ services:
       dockerfile: deploy/apiserver.Dockerfile
     restart: unless-stopped
     environment:
-      # Service names, not localhost — apiserver reaches postgres/redis over
-      # the compose network, not via published host ports.
+      # Service names, not localhost — apiserver reaches postgres/redis/minio
+      # over the compose network, not via published host ports.
       DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/job_scheduler?sslmode=disable
       REDIS_ADDR: redis:6379
+      MINIO_ENDPOINT: minio:9000
+      # Presigned upload URLs must be signed against an address the actual
+      # uploading client (outside this compose network — e.g. cmd/e2etest,
+      # cmd/smoketest, a developer's machine) can reach; see the comment in
+      # cmd/apiserver/main.go for why this has to differ from MINIO_ENDPOINT.
+      MINIO_PUBLIC_ENDPOINT: localhost:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_ARTIFACT_BUCKET: task-binaries
+      MINIO_USE_SSL: "0"
     ports:
       - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      minio:
         condition: service_healthy
 
 volumes:

@@ -955,7 +955,12 @@ type ReportBuildCompletedRequest struct {
 	BinarySha256 string `protobuf:"bytes,4,opt,name=binary_sha256,json=binarySha256,proto3" json:"binary_sha256,omitempty"`
 	// s3://bucket/key reference to the build's captured stdout/stderr, for
 	// debugging even a successful build (e.g. compiler warnings).
-	BuildLogUri   string `protobuf:"bytes,5,opt,name=build_log_uri,json=buildLogUri,proto3" json:"build_log_uri,omitempty"`
+	BuildLogUri string `protobuf:"bytes,5,opt,name=build_log_uri,json=buildLogUri,proto3" json:"build_log_uri,omitempty"`
+	// Docker image the worker must run this binary in — empty for a fully
+	// static binary (runs in the worker's own default image), set when the
+	// artifact is a dynamically-linked bootloader/interpreter bundle (e.g.
+	// PyInstaller, pkg) that needs a libc-compatible image to exec at all.
+	Image         string `protobuf:"bytes,6,opt,name=image,proto3" json:"image,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1021,6 +1026,13 @@ func (x *ReportBuildCompletedRequest) GetBinarySha256() string {
 func (x *ReportBuildCompletedRequest) GetBuildLogUri() string {
 	if x != nil {
 		return x.BuildLogUri
+	}
+	return ""
+}
+
+func (x *ReportBuildCompletedRequest) GetImage() string {
+	if x != nil {
+		return x.Image
 	}
 	return ""
 }
@@ -1199,7 +1211,7 @@ const file_api_proto_scheduler_proto_rawDesc = "" +
 	"\bfile_uri\x18\x04 \x01(\tR\afileUri\x12\x1a\n" +
 	"\blanguage\x18\x05 \x01(\tR\blanguage\x12\x1d\n" +
 	"\n" +
-	"attempt_no\x18\x06 \x01(\x05R\tattemptNo\"\xbd\x01\n" +
+	"attempt_no\x18\x06 \x01(\x05R\tattemptNo\"\xd3\x01\n" +
 	"\x1bReportBuildCompletedRequest\x12\x1d\n" +
 	"\n" +
 	"builder_id\x18\x01 \x01(\tR\tbuilderId\x12\x17\n" +
@@ -1207,7 +1219,8 @@ const file_api_proto_scheduler_proto_rawDesc = "" +
 	"\n" +
 	"binary_uri\x18\x03 \x01(\tR\tbinaryUri\x12#\n" +
 	"\rbinary_sha256\x18\x04 \x01(\tR\fbinarySha256\x12\"\n" +
-	"\rbuild_log_uri\x18\x05 \x01(\tR\vbuildLogUri\"\x9d\x01\n" +
+	"\rbuild_log_uri\x18\x05 \x01(\tR\vbuildLogUri\x12\x14\n" +
+	"\x05image\x18\x06 \x01(\tR\x05image\"\x9d\x01\n" +
 	"\x18ReportBuildFailedRequest\x12\x1d\n" +
 	"\n" +
 	"builder_id\x18\x01 \x01(\tR\tbuilderId\x12\x17\n" +
