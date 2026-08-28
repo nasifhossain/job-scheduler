@@ -37,43 +37,79 @@ func (s *Store) CreateJob(ctx context.Context, name string, submittedBy string, 
 	taskIDs := make(map[string]string, len(tasks))
 	created := make([]Task, len(tasks))
 	for i, t := range tasks {
-		status := "PENDING"
-		if len(t.DependsOn) == 0 {
+		var status string
+		switch {
+		case t.FileURI != "":
+			// A build must complete before this task can be considered for
+			// dependency-based readiness at all, regardless of whether its
+			// declared dependencies are already satisfied.
+			status = "AWAITING_BUILD"
+		case len(t.DependsOn) == 0:
 			status = "READY"
+		default:
+			status = "PENDING"
 		}
-		var imageArg any
+		var imageArg, binaryURIArg, binarySHA256Arg, fileURIArg, languageArg any
 		if t.Image != "" {
 			imageArg = t.Image
+		}
+		if t.BinaryURI != "" {
+			binaryURIArg = t.BinaryURI
+		}
+		if t.BinarySHA256 != "" {
+			binarySHA256Arg = t.BinarySHA256
+		}
+		if t.FileURI != "" {
+			fileURIArg = t.FileURI
+		}
+		if t.Language != "" {
+			languageArg = t.Language
 		}
 
 		var taskID string
 		err = tx.QueryRow(ctx, `
-			INSERT INTO tasks (job_id, task_key, command, status, priority, cpu_millis, memory_mb, gpu_units, timeout_sec, max_retries, image)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			INSERT INTO tasks (job_id, task_key, command, status, priority, cpu_millis, memory_mb, gpu_units, timeout_sec, max_retries, image, binary_uri, binary_sha256, file_uri, language)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 			RETURNING id
-		`, jobID, t.TaskKey, t.Command, status, t.Priority, t.CPUMillis, t.MemoryMB, t.GPUUnits, t.TimeoutSec, t.MaxRetries, imageArg).Scan(&taskID)
+		`, jobID, t.TaskKey, t.Command, status, t.Priority, t.CPUMillis, t.MemoryMB, t.GPUUnits, t.TimeoutSec, t.MaxRetries, imageArg, binaryURIArg, binarySHA256Arg, fileURIArg, languageArg).Scan(&taskID)
 		if err != nil {
 			return "", nil, fmt.Errorf("insert task %q: %w", t.TaskKey, err)
 		}
 		taskIDs[t.TaskKey] = taskID
-		var image *string
+		var image, binaryURI, binarySHA256, fileURI, language *string
 		if t.Image != "" {
 			image = &t.Image
 		}
+		if t.BinaryURI != "" {
+			binaryURI = &t.BinaryURI
+		}
+		if t.BinarySHA256 != "" {
+			binarySHA256 = &t.BinarySHA256
+		}
+		if t.FileURI != "" {
+			fileURI = &t.FileURI
+		}
+		if t.Language != "" {
+			language = &t.Language
+		}
 		created[i] = Task{
-			ID:         taskID,
-			JobID:      jobID,
-			TaskKey:    t.TaskKey,
-			Command:    t.Command,
-			Status:     status,
-			Priority:   t.Priority,
-			CPUMillis:  t.CPUMillis,
-			MemoryMB:   t.MemoryMB,
-			GPUUnits:   t.GPUUnits,
-			TimeoutSec: t.TimeoutSec,
-			MaxRetries: t.MaxRetries,
-			Image:      image,
-			DependsOn:  t.DependsOn,
+			ID:           taskID,
+			JobID:        jobID,
+			TaskKey:      t.TaskKey,
+			Command:      t.Command,
+			Status:       status,
+			Priority:     t.Priority,
+			CPUMillis:    t.CPUMillis,
+			MemoryMB:     t.MemoryMB,
+			GPUUnits:     t.GPUUnits,
+			TimeoutSec:   t.TimeoutSec,
+			MaxRetries:   t.MaxRetries,
+			Image:        image,
+			BinaryURI:    binaryURI,
+			BinarySHA256: binarySHA256,
+			FileURI:      fileURI,
+			Language:     language,
+			DependsOn:    t.DependsOn,
 		}
 	}
 

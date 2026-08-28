@@ -1,0 +1,2 @@
+ALTER TABLE tasks ADD COLUMN binary_uri TEXT;
+ALTER TABLE tasks ADD COLUMN binary_sha256 TEXT;

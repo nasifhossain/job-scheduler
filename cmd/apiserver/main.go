@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nasifhossain/job-scheduler/internal/apiserver"
+	"github.com/nasifhossain/job-scheduler/internal/artifactstore"
 	"github.com/nasifhossain/job-scheduler/internal/store/postgres"
 	"github.com/nasifhossain/job-scheduler/internal/store/redisstore"
 )
@@ -49,11 +50,42 @@ func main() {
 		})
 	})
 
-	apiserver.New(store, queue).Routes(mux)
+	srv := apiserver.New(store, queue)
+
+	if endpoint := os.Getenv("MINIO_ENDPOINT"); endpoint != "" {
+		artifacts, err := artifactstore.New(endpoint,
+			envOr("MINIO_ACCESS_KEY", "minioadmin"),
+			envOr("MINIO_SECRET_KEY", "minioadmin"),
+			os.Getenv("MINIO_USE_SSL") == "1",
+		)
+		if err != nil {
+			log.Fatalf("failed to set up artifact store for %s: %v", endpoint, err)
+		}
+		bucket := envOr("MINIO_ARTIFACT_BUCKET", "task-binaries")
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err = artifacts.EnsureBucket(ctx, bucket)
+		cancel()
+		if err != nil {
+			log.Fatalf("failed to ensure artifact bucket %q: %v", bucket, err)
+		}
+		srv = srv.WithArtifacts(artifacts, bucket)
+		log.Printf("artifact upload: presigning uploads into bucket %q at %s", bucket, endpoint)
+	} else {
+		log.Printf("artifact upload: MINIO_ENDPOINT not set, POST /artifacts/upload-url will return 503")
+	}
+
+	srv.Routes(mux)
 
 	addr := ":3000"
 	log.Printf("api server listening on %s", addr)
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }

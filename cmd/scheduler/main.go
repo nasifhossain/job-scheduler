@@ -57,6 +57,7 @@ func main() {
 	schedulerpb.RegisterSchedulerWorkerServer(grpcSrv, srv)
 
 	go dispatchLoop(srv, queue)
+	go buildDispatchLoop(srv, queue)
 	go sweepLoop(srv)
 	go retryPromoteLoop(srv)
 
@@ -83,6 +84,17 @@ func reconcile(store *postgres.Store, queue *redisstore.Queue) {
 		}
 	}
 	log.Printf("reconciled %d ready task(s) into the queue", len(tasks))
+
+	buildTasks, err := store.ListTasksByStatus(ctx, "AWAITING_BUILD")
+	if err != nil {
+		log.Fatalf("failed to list awaiting-build tasks for reconciliation: %v", err)
+	}
+	for _, t := range buildTasks {
+		if err := queue.EnqueueBuildReady(ctx, t.ID, t.Priority); err != nil {
+			log.Printf("reconcile: failed to enqueue build task %s: %v", t.ID, err)
+		}
+	}
+	log.Printf("reconciled %d awaiting-build task(s) into the build queue", len(buildTasks))
 }
 
 // sweepLoop periodically checks RUNNING tasks against their Redis leases and
@@ -92,6 +104,7 @@ func sweepLoop(srv *grpcserver.Server) {
 	defer ticker.Stop()
 	for range ticker.C {
 		srv.SweepExpiredLeases(context.Background())
+		srv.SweepExpiredBuildLeases(context.Background())
 	}
 }
 
@@ -120,6 +133,26 @@ func dispatchLoop(srv *grpcserver.Server, queue *redisstore.Queue) {
 		}
 		if err := srv.Dispatch(ctx, taskID); err != nil {
 			log.Printf("dispatch loop: %v", err)
+		}
+	}
+}
+
+// buildDispatchLoop blocks on the build-ready queue and hands each task off
+// to BuildDispatch, mirroring dispatchLoop for the compile-first path.
+func buildDispatchLoop(srv *grpcserver.Server, queue *redisstore.Queue) {
+	ctx := context.Background()
+	for {
+		taskID, ok, err := queue.BlockingPopBuildReady(ctx, 5*time.Second)
+		if err != nil {
+			log.Printf("build dispatch loop: pop error: %v", err)
+			time.Sleep(time.Second)
+			continue
+		}
+		if !ok {
+			continue
+		}
+		if err := srv.BuildDispatch(ctx, taskID); err != nil {
+			log.Printf("build dispatch loop: %v", err)
 		}
 	}
 }

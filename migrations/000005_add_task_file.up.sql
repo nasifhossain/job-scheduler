@@ -1,0 +1,3 @@
+ALTER TABLE tasks ADD COLUMN file_uri TEXT;
+ALTER TABLE tasks ADD COLUMN language TEXT;
+ALTER TABLE tasks ADD COLUMN build_log_uri TEXT;

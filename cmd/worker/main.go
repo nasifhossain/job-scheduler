@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"strconv"
@@ -10,15 +11,17 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/nasifhossain/job-scheduler/internal/artifactstore"
 	"github.com/nasifhossain/job-scheduler/internal/logstore"
 	"github.com/nasifhossain/job-scheduler/internal/schedulerpb"
 	"github.com/nasifhossain/job-scheduler/internal/taskrunner"
 )
 
 type worker struct {
-	client schedulerpb.SchedulerWorkerClient
-	runner *taskrunner.Runner
-	logs   *logstore.Store // nil if log upload is disabled
+	client    schedulerpb.SchedulerWorkerClient
+	runner    *taskrunner.Runner
+	logs      *logstore.Store      // nil if log upload is disabled
+	artifacts *artifactstore.Store // nil if MINIO_ENDPOINT is unset
 }
 
 func main() {
@@ -60,6 +63,21 @@ func main() {
 		log.Printf("log storage: MINIO_ENDPOINT not set, task logs will only go to this worker's own log stream")
 	}
 
+	var artifacts *artifactstore.Store
+	if endpoint := os.Getenv("MINIO_ENDPOINT"); endpoint != "" {
+		artifacts, err = artifactstore.New(endpoint,
+			envOr("MINIO_ACCESS_KEY", "minioadmin"),
+			envOr("MINIO_SECRET_KEY", "minioadmin"),
+			envInt("MINIO_USE_SSL", 0) != 0,
+		)
+		if err != nil {
+			log.Fatalf("failed to set up artifact fetcher for %s: %v", endpoint, err)
+		}
+		log.Printf("artifact fetch: fetching task binaries from %s when a task declares binary_uri", endpoint)
+	} else {
+		log.Printf("artifact fetch: MINIO_ENDPOINT not set, tasks with binary_uri will fail")
+	}
+
 	conn, err := grpc.NewClient(schedulerAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		log.Fatalf("failed to dial scheduler at %s: %v", schedulerAddr, err)
@@ -67,7 +85,7 @@ func main() {
 	defer conn.Close()
 	client := schedulerpb.NewSchedulerWorkerClient(conn)
 
-	w := &worker{client: client, runner: runner, logs: logs}
+	w := &worker{client: client, runner: runner, logs: logs, artifacts: artifacts}
 
 	ctx := context.Background()
 
@@ -123,20 +141,31 @@ func (w *worker) runTask(ctx context.Context, workerID string, a *schedulerpb.Ta
 	defer close(stopRenewal)
 
 	resources := a.GetResources()
-	result, runErr := w.runner.Run(runCtx, a.GetImage(), a.GetCommand(), resources.GetCpuMillis(), resources.GetMemoryMb())
 
-	if runErr != nil {
-		// The container never produced a result (couldn't pull the image,
-		// couldn't create/start it, etc.) — there's no output to upload.
-		if _, err := w.client.ReportFailed(ctx, &schedulerpb.ReportFailedRequest{
-			WorkerId:      workerID,
-			TaskId:        a.GetTaskId(),
-			FailureReason: runErr.Error(),
-			ExitCode:      -1,
-		}); err != nil {
-			log.Printf("ReportFailed failed for task %s: %v", a.GetTaskId(), err)
+	var result *taskrunner.Result
+	var runErr error
+	if a.GetBinaryUri() != "" {
+		result, runErr = w.runBinaryTask(runCtx, workerID, a, resources.GetCpuMillis(), resources.GetMemoryMb())
+		if runErr != nil {
+			// runBinaryTask already reported the failure with a reason
+			// distinguishing fetch/checksum problems from execution ones.
+			return
 		}
-		return
+	} else {
+		result, runErr = w.runner.Run(runCtx, a.GetImage(), a.GetCommand(), resources.GetCpuMillis(), resources.GetMemoryMb())
+		if runErr != nil {
+			// The container never produced a result (couldn't pull the image,
+			// couldn't create/start it, etc.) — there's no output to upload.
+			if _, err := w.client.ReportFailed(ctx, &schedulerpb.ReportFailedRequest{
+				WorkerId:      workerID,
+				TaskId:        a.GetTaskId(),
+				FailureReason: runErr.Error(),
+				ExitCode:      -1,
+			}); err != nil {
+				log.Printf("ReportFailed failed for task %s: %v", a.GetTaskId(), err)
+			}
+			return
+		}
 	}
 
 	logURI := w.uploadLog(ctx, a.GetTaskId(), a.GetAttemptNo(), result.Output)
@@ -162,6 +191,46 @@ func (w *worker) runTask(ctx context.Context, workerID string, a *schedulerpb.Ta
 	}); err != nil {
 		log.Printf("ReportCompleted failed for task %s: %v", a.GetTaskId(), err)
 	}
+}
+
+// runBinaryTask fetches and checksum-verifies the task's declared artifact,
+// then runs it directly (no shell). Any failure here is reported with a
+// reason prefix that distinguishes "couldn't get a trustworthy binary" from
+// an execution failure — those need different responses operationally (a
+// checksum mismatch means re-upload, not retry) even though both currently
+// go through the same retry/backoff path.
+func (w *worker) runBinaryTask(ctx context.Context, workerID string, a *schedulerpb.TaskAssignment, cpuMillis, memoryMB int32) (*taskrunner.Result, error) {
+	report := func(reason string) {
+		if _, err := w.client.ReportFailed(ctx, &schedulerpb.ReportFailedRequest{
+			WorkerId:      workerID,
+			TaskId:        a.GetTaskId(),
+			FailureReason: reason,
+			ExitCode:      -1,
+		}); err != nil {
+			log.Printf("ReportFailed failed for task %s: %v", a.GetTaskId(), err)
+		}
+	}
+
+	if w.artifacts == nil {
+		err := fmt.Errorf("artifact fetch: worker has no MINIO_ENDPOINT configured")
+		report(err.Error())
+		return nil, err
+	}
+
+	fetchCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	binary, err := w.artifacts.Fetch(fetchCtx, a.GetBinaryUri(), a.GetBinarySha256())
+	cancel()
+	if err != nil {
+		report("artifact fetch: " + err.Error())
+		return nil, err
+	}
+
+	result, err := w.runner.RunBinary(ctx, a.GetImage(), binary, cpuMillis, memoryMB)
+	if err != nil {
+		report(err.Error())
+		return nil, err
+	}
+	return result, nil
 }
 
 // uploadLog ships output to object storage if configured, and always echoes

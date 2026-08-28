@@ -27,6 +27,20 @@ type createTaskInput struct {
 	// Image is the Docker image the command runs in. Optional — empty means
 	// the worker falls back to its own configured default image.
 	Image string `json:"image"`
+	// BinaryURI, if set, points at a user-uploaded executable in object
+	// storage (s3://bucket/key) that the worker fetches and runs directly
+	// instead of interpreting Command via a shell. BinarySHA256 (hex-encoded)
+	// is required alongside it — the worker verifies the fetched bytes
+	// against it before executing anything.
+	BinaryURI    string `json:"binary_uri"`
+	BinarySHA256 string `json:"binary_sha256"`
+	// FileURI, if set, points at a user-uploaded source file in object
+	// storage (s3://bucket/key) that the generator service compiles/bundles
+	// into a binary_uri before this task ever becomes runnable. Language is
+	// required alongside it, and must be one of the generator's supported
+	// languages.
+	FileURI  string `json:"file_uri"`
+	Language string `json:"language"`
 }
 
 // --- responses ---
@@ -72,6 +86,11 @@ type taskResponse struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	NextRetryAt  *time.Time `json:"next_retry_at,omitempty"`
 	Image        *string    `json:"image,omitempty"`
+	BinaryURI    *string    `json:"binary_uri,omitempty"`
+	BinarySHA256 *string    `json:"binary_sha256,omitempty"`
+	FileURI      *string    `json:"file_uri,omitempty"`
+	Language     *string    `json:"language,omitempty"`
+	BuildLogURI  *string    `json:"build_log_uri,omitempty"`
 	DependsOn    []string   `json:"depends_on"`
 }
 
@@ -95,6 +114,11 @@ func toTaskResponse(t *postgres.Task) taskResponse {
 		CreatedAt:    t.CreatedAt,
 		NextRetryAt:  t.NextRetryAt,
 		Image:        t.Image,
+		BinaryURI:    t.BinaryURI,
+		BinarySHA256: t.BinarySHA256,
+		FileURI:      t.FileURI,
+		Language:     t.Language,
+		BuildLogURI:  t.BuildLogURI,
 		DependsOn:    dependsOn,
 	}
 }

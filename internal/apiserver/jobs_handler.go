@@ -6,12 +6,22 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/nasifhossain/job-scheduler/internal/dag"
 	"github.com/nasifhossain/job-scheduler/internal/store/postgres"
 )
+
+var sha256HexPattern = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+
+// allowedLanguages are the source languages the generator service knows how
+// to compile/bundle into a binary_uri.
+var allowedLanguages = map[string]bool{
+	"c": true, "cpp": true, "java": true, "javascript": true, "python": true, "go": true,
+}
 
 func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 	body, err := readAndRebuffer(r)
@@ -46,9 +56,47 @@ func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 
 	inputs := make([]postgres.TaskInput, len(req.Tasks))
 	for i, t := range req.Tasks {
-		if t.Command == "" {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: command is required", t.TaskKey))
+		sources := 0
+		if t.Command != "" {
+			sources++
+		}
+		if t.BinaryURI != "" {
+			sources++
+		}
+		if t.FileURI != "" {
+			sources++
+		}
+		if sources == 0 {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: exactly one of command, binary_uri, or file_uri is required", t.TaskKey))
 			return
+		}
+		if sources > 1 {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: command, binary_uri, and file_uri are mutually exclusive", t.TaskKey))
+			return
+		}
+		if t.BinaryURI != "" {
+			if t.BinarySHA256 == "" {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: binary_sha256 is required alongside binary_uri", t.TaskKey))
+				return
+			}
+			if !sha256HexPattern.MatchString(t.BinarySHA256) {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: binary_sha256 must be a 64-character hex string", t.TaskKey))
+				return
+			}
+			if !strings.HasPrefix(t.BinaryURI, "s3://") {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: binary_uri must be an s3://bucket/key reference", t.TaskKey))
+				return
+			}
+		}
+		if t.FileURI != "" {
+			if !strings.HasPrefix(t.FileURI, "s3://") {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: file_uri must be an s3://bucket/key reference", t.TaskKey))
+				return
+			}
+			if !allowedLanguages[t.Language] {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: language must be one of c, cpp, java, javascript, python, go", t.TaskKey))
+				return
+			}
 		}
 		if t.CPUMillis <= 0 || t.MemoryMB <= 0 {
 			writeError(w, http.StatusBadRequest, fmt.Sprintf("task %q: cpu_millis and memory_mb must be positive", t.TaskKey))
@@ -63,16 +111,20 @@ func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 			priority = 50
 		}
 		inputs[i] = postgres.TaskInput{
-			TaskKey:    t.TaskKey,
-			Command:    t.Command,
-			DependsOn:  t.DependsOn,
-			Priority:   priority,
-			CPUMillis:  t.CPUMillis,
-			MemoryMB:   t.MemoryMB,
-			GPUUnits:   t.GPUUnits,
-			TimeoutSec: t.TimeoutSec,
-			MaxRetries: t.MaxRetries,
-			Image:      t.Image,
+			TaskKey:      t.TaskKey,
+			Command:      t.Command,
+			DependsOn:    t.DependsOn,
+			Priority:     priority,
+			CPUMillis:    t.CPUMillis,
+			MemoryMB:     t.MemoryMB,
+			GPUUnits:     t.GPUUnits,
+			TimeoutSec:   t.TimeoutSec,
+			MaxRetries:   t.MaxRetries,
+			Image:        t.Image,
+			BinaryURI:    t.BinaryURI,
+			BinarySHA256: t.BinarySHA256,
+			FileURI:      t.FileURI,
+			Language:     t.Language,
 		}
 	}
 

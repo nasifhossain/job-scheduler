@@ -22,8 +22,23 @@ service SchedulerWorker {
   // RenewLease keeps a worker's ownership of a RUNNING task's lease alive.
   // A worker calls this periodically while executing; if it stops (crash,
   // partition), the lease expires in Redis and the task becomes eligible
-  // for recovery.
+  // for recovery. Builders reuse this same RPC for BUILDING tasks — lease
+  // keys are just taskID -> ownerID strings, agnostic to whether the owner
+  // is a worker or a builder.
   rpc RenewLease(RenewLeaseRequest) returns (RenewLeaseResponse);
+
+  // RegisterBuilder and ClaimBuild are the builder-side counterparts of
+  // RegisterWorker/AssignTask, for the generator service that compiles a
+  // task's file_uri source into a binary_uri artifact before it becomes
+  // runnable. Builders are tracked only in the scheduler's in-memory
+  // registry (no durable capacity like workers/RegisterWorker persists) —
+  // build concurrency is a simple slot count, not placement state that
+  // needs to survive a scheduler restart.
+  rpc RegisterBuilder(RegisterBuilderRequest) returns (RegisterBuilderResponse);
+  rpc ClaimBuild(ClaimBuildRequest) returns (stream BuildAssignment);
+
+  rpc ReportBuildCompleted(ReportBuildCompletedRequest) returns (Empty);
+  rpc ReportBuildFailed(ReportBuildFailedRequest) returns (Empty);
 }
 
 message Capacity {
@@ -63,6 +78,12 @@ message TaskAssignment {
   // back to its own configured default image.
   string image = 7;
   Capacity resources = 8;
+  // If set, the worker fetches this s3://bucket/key artifact and executes it
+  // directly instead of interpreting command via a shell. binary_sha256
+  // (hex) must also be set — the worker verifies the fetched bytes against
+  // it before executing anything.
+  string binary_uri = 9;
+  string binary_sha256 = 10;
 }
 
 message ReportStartedRequest {
@@ -92,6 +113,53 @@ message RenewLeaseRequest {
 
 message RenewLeaseResponse {
   bool granted = 1;
+}
+
+message RegisterBuilderRequest {
+  string hostname = 1;
+}
+
+message RegisterBuilderResponse {
+  string builder_id = 1;
+}
+
+message ClaimBuildRequest {
+  string builder_id = 1;
+  // Declared here rather than at RegisterBuilder time since, unlike worker
+  // capacity, it's never persisted to Postgres — nothing to load back when
+  // the stream opens, so the builder just states it directly.
+  int32 max_concurrent_builds = 2;
+}
+
+message BuildAssignment {
+  string task_id = 1;
+  string job_id = 2;
+  string task_key = 3;
+  // s3://bucket/key reference to the source file the builder must fetch and
+  // compile/bundle.
+  string file_uri = 4;
+  // One of the generator's supported languages: c, cpp, java, javascript,
+  // python, go.
+  string language = 5;
+  int32 attempt_no = 6;
+}
+
+message ReportBuildCompletedRequest {
+  string builder_id = 1;
+  string task_id = 2;
+  // s3://bucket/key reference to the compiled artifact the builder uploaded.
+  string binary_uri = 3;
+  string binary_sha256 = 4;
+  // s3://bucket/key reference to the build's captured stdout/stderr, for
+  // debugging even a successful build (e.g. compiler warnings).
+  string build_log_uri = 5;
+}
+
+message ReportBuildFailedRequest {
+  string builder_id = 1;
+  string task_id = 2;
+  string failure_reason = 3;
+  string build_log_uri = 4;
 }
 
 message Empty {

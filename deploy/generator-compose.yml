@@ -1,0 +1,42 @@
+# Deploy this on a separate build machine, pointed at a scheduler running
+# elsewhere on the network — same reasoning as deploy/worker-compose.yml:
+# no Postgres/Redis here, the generator only talks to the scheduler over
+# gRPC and to MinIO directly.
+#
+# Usage:
+#   cp deploy/generator.env.example deploy/generator.env
+#   # edit deploy/generator.env: set SCHEDULER_GRPC_ADDR and MINIO_ENDPOINT
+#   # to their reachable host:port, and GENERATOR_TARGET_PLATFORM to match
+#   # the worker fleet's architecture.
+#   docker compose -f deploy/generator-compose.yml --env-file deploy/generator.env up -d --build --scale generator=2
+
+name: job-scheduler-generator
+
+services:
+  # No container_name — a fixed name conflicts with running more than one
+  # replica on the same machine.
+  generator:
+    build:
+      context: ..
+      dockerfile: deploy/generator.Dockerfile
+    restart: unless-stopped
+    environment:
+      SCHEDULER_GRPC_ADDR: ${SCHEDULER_GRPC_ADDR:?set SCHEDULER_GRPC_ADDR to the scheduler machine's host:port}
+      GENERATOR_MAX_CONCURRENT_BUILDS: ${GENERATOR_MAX_CONCURRENT_BUILDS:-2}
+      # Must match the architecture of the worker fleet that will execute
+      # the compiled binaries — a generator deployment targets one
+      # architecture at a time (linux/amd64 or linux/arm64), not a
+      # multi-arch build matrix.
+      GENERATOR_TARGET_PLATFORM: ${GENERATOR_TARGET_PLATFORM:-linux/amd64}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:?set MINIO_ENDPOINT to wherever MinIO/S3 runs, reachable from this machine}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_ARTIFACT_BUCKET: ${MINIO_ARTIFACT_BUCKET:-task-binaries}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-0}
+    volumes:
+      # Docker-outside-of-docker: the generator talks to the host's Docker
+      # daemon over its socket to run each build in its own per-language
+      # toolchain container, rather than needing Docker-in-Docker.
+      - /var/run/docker.sock:/var/run/docker.sock
+    deploy:
+      replicas: ${GENERATOR_REPLICAS:-1}

@@ -6,6 +6,7 @@
 package taskrunner
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"fmt"
@@ -35,6 +36,15 @@ type Result struct {
 	Output   []byte
 }
 
+func resources(cpuMillis, memoryMB int32) container.Resources {
+	return container.Resources{
+		// cpuMillis is thousandths of a core; NanoCPUs is billionths, so
+		// millicores -> nanocpus is *1e6.
+		NanoCPUs: int64(cpuMillis) * 1_000_000,
+		Memory:   int64(memoryMB) * 1024 * 1024,
+	}
+}
+
 // Run pulls imageName (falling back to the runner's default when empty),
 // creates a container with the given resource limits, runs command in it via
 // "sh -c", waits for it to exit (or ctx to be cancelled — the caller is
@@ -45,29 +55,85 @@ func (r *Runner) Run(ctx context.Context, imageName, command string, cpuMillis, 
 	if imageName == "" {
 		imageName = r.defaultImage
 	}
-
-	pullReader, err := r.cli.ImagePull(ctx, imageName, image.PullOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("pull image %s: %w", imageName, err)
+	if err := r.pull(ctx, imageName); err != nil {
+		return nil, err
 	}
-	_, _ = io.Copy(io.Discard, pullReader)
-	pullReader.Close()
 
 	resp, err := r.cli.ContainerCreate(ctx, &container.Config{
 		Image: imageName,
 		Cmd:   []string{"sh", "-c", command},
 	}, &container.HostConfig{
-		Resources: container.Resources{
-			// cpuMillis is thousandths of a core; NanoCPUs is billionths, so
-			// millicores -> nanocpus is *1e6.
-			NanoCPUs: int64(cpuMillis) * 1_000_000,
-			Memory:   int64(memoryMB) * 1024 * 1024,
-		},
+		Resources: resources(cpuMillis, memoryMB),
+	}, nil, nil, "")
+	if err != nil {
+		return nil, fmt.Errorf("create container: %w", err)
+	}
+
+	return r.startWaitCollect(ctx, resp.ID)
+}
+
+// RunBinary creates a container from imageName without a shell — Cmd is set
+// directly to the path the binary is copied to — then uploads binary into
+// the container's own filesystem via the Docker API's CopyToContainer before
+// starting it. That sidesteps the fact that the worker process and the task
+// container are usually siblings under the same Docker daemon rather than
+// sharing a filesystem: a bind mount from the worker's local disk wouldn't
+// resolve inside the daemon's view, but CopyToContainer works regardless of
+// where the worker itself is running. The image only needs to be able to
+// execute the binary (matching libc if dynamically linked, or none at all
+// for a static binary and a minimal/scratch image) — no shell or fetch
+// tooling required inside it.
+func (r *Runner) RunBinary(ctx context.Context, imageName string, binary []byte, cpuMillis, memoryMB int32) (*Result, error) {
+	if imageName == "" {
+		imageName = r.defaultImage
+	}
+	if err := r.pull(ctx, imageName); err != nil {
+		return nil, err
+	}
+
+	const binaryPath = "/task-bin"
+	resp, err := r.cli.ContainerCreate(ctx, &container.Config{
+		Image: imageName,
+		Cmd:   []string{binaryPath},
+	}, &container.HostConfig{
+		Resources: resources(cpuMillis, memoryMB),
 	}, nil, nil, "")
 	if err != nil {
 		return nil, fmt.Errorf("create container: %w", err)
 	}
 	containerID := resp.ID
+	// Cleanup on early return; startWaitCollect's own defer takes over once
+	// we reach it, so this only fires if CopyToContainer fails first.
+	cleanup := func() {
+		_ = r.cli.ContainerRemove(context.Background(), containerID, container.RemoveOptions{Force: true})
+	}
+
+	tarball, err := tarSingleExecutable(binaryPath, binary)
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("build artifact tar: %w", err)
+	}
+	if err := r.cli.CopyToContainer(ctx, containerID, "/", tarball, container.CopyToContainerOptions{}); err != nil {
+		cleanup()
+		return nil, fmt.Errorf("copy binary into container: %w", err)
+	}
+
+	return r.startWaitCollect(ctx, containerID)
+}
+
+func (r *Runner) pull(ctx context.Context, imageName string) error {
+	pullReader, err := r.cli.ImagePull(ctx, imageName, image.PullOptions{})
+	if err != nil {
+		return fmt.Errorf("pull image %s: %w", imageName, err)
+	}
+	_, _ = io.Copy(io.Discard, pullReader)
+	return pullReader.Close()
+}
+
+// startWaitCollect starts an already-created container, waits for it to
+// exit (or ctx to be cancelled), and returns its combined stdout/stderr and
+// exit code. The container is always removed afterward.
+func (r *Runner) startWaitCollect(ctx context.Context, containerID string) (*Result, error) {
 	defer func() {
 		// Use a background context for cleanup — ctx may already be
 		// cancelled (timeout/task done) by the time we get here.
@@ -101,6 +167,28 @@ func (r *Runner) Run(ctx context.Context, imageName, command string, cpuMillis, 
 	}
 
 	return &Result{ExitCode: exitCode, Output: buf.Bytes()}, nil
+}
+
+// tarSingleExecutable builds a tar archive containing one executable file at
+// path, the format CopyToContainer requires.
+func tarSingleExecutable(path string, content []byte) (*bytes.Buffer, error) {
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	hdr := &tar.Header{
+		Name: path,
+		Mode: 0o755,
+		Size: int64(len(content)),
+	}
+	if err := tw.WriteHeader(hdr); err != nil {
+		return nil, err
+	}
+	if _, err := tw.Write(content); err != nil {
+		return nil, err
+	}
+	if err := tw.Close(); err != nil {
+		return nil, err
+	}
+	return &buf, nil
 }
 
 func (r *Runner) Close() error {

@@ -91,18 +91,26 @@ func (s *Server) Dispatch(ctx context.Context, taskID string) error {
 		log.Printf("WARNING: task %s already had an active lease at dispatch time", task.ID)
 	}
 
-	var image string
+	var image, binaryURI, binarySHA256 string
 	if task.Image != nil {
 		image = *task.Image
 	}
+	if task.BinaryURI != nil {
+		binaryURI = *task.BinaryURI
+	}
+	if task.BinarySHA256 != nil {
+		binarySHA256 = *task.BinarySHA256
+	}
 	assignment := &schedulerpb.TaskAssignment{
-		TaskId:     task.ID,
-		JobId:      task.JobID,
-		TaskKey:    task.TaskKey,
-		Command:    task.Command,
-		AttemptNo:  attemptNo,
-		TimeoutSec: task.TimeoutSec,
-		Image:      image,
+		TaskId:       task.ID,
+		JobId:        task.JobID,
+		TaskKey:      task.TaskKey,
+		Command:      task.Command,
+		AttemptNo:    attemptNo,
+		TimeoutSec:   task.TimeoutSec,
+		Image:        image,
+		BinaryUri:    binaryURI,
+		BinarySha256: binarySHA256,
 		Resources: &schedulerpb.Capacity{
 			CpuMillis: task.CPUMillis,
 			MemoryMb:  task.MemoryMB,

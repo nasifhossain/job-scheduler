@@ -7,6 +7,7 @@ import (
 	"log"
 	"sync"
 
+	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -29,21 +30,36 @@ type workerConn struct {
 	ch       chan *schedulerpb.TaskAssignment
 }
 
+// builderConn is a connected builder: its declared concurrency, how many
+// build slots are currently claimed, and the channel its ClaimBuild stream
+// reads from. Unlike workerConn, this has no durable Postgres-backed
+// capacity — a builder's concurrency is just an in-memory slot count that
+// naturally resets if it reconnects, since build placement doesn't need to
+// survive a scheduler restart the way execution placement does.
+type builderConn struct {
+	id            string
+	maxConcurrent int32
+	inFlight      int32
+	ch            chan *schedulerpb.BuildAssignment
+}
+
 type Server struct {
 	schedulerpb.UnimplementedSchedulerWorkerServer
 
 	store *postgres.Store
 	queue *redisstore.Queue
 
-	mu      sync.Mutex
-	workers map[string]*workerConn
+	mu       sync.Mutex
+	workers  map[string]*workerConn
+	builders map[string]*builderConn
 }
 
 func New(store *postgres.Store, queue *redisstore.Queue) *Server {
 	return &Server{
-		store:   store,
-		queue:   queue,
-		workers: make(map[string]*workerConn),
+		store:    store,
+		queue:    queue,
+		workers:  make(map[string]*workerConn),
+		builders: make(map[string]*builderConn),
 	}
 }
 
@@ -165,11 +181,108 @@ func (s *Server) ReportFailed(ctx context.Context, req *schedulerpb.ReportFailed
 // RenewLease keeps a worker's ownership of a RUNNING task alive. It only
 // extends the TTL if the caller still holds the lease — a worker that lost
 // and regained connectivity after another owner took over gets Granted:
-// false and should stop working on the task.
+// false and should stop working on the task. Builders reuse this same RPC
+// for BUILDING tasks (see RegisterBuilder's doc comment).
 func (s *Server) RenewLease(ctx context.Context, req *schedulerpb.RenewLeaseRequest) (*schedulerpb.RenewLeaseResponse, error) {
 	granted, err := s.queue.RenewLease(ctx, req.GetTaskId(), req.GetWorkerId(), redisstore.LeaseTTL)
 	if err != nil {
 		return nil, err
 	}
 	return &schedulerpb.RenewLeaseResponse{Granted: granted}, nil
+}
+
+// RegisterBuilder registers a generator-service instance's build
+// concurrency. Unlike RegisterWorker, nothing is persisted to Postgres —
+// build placement is pure in-memory bookkeeping, reset on reconnect.
+func (s *Server) RegisterBuilder(ctx context.Context, req *schedulerpb.RegisterBuilderRequest) (*schedulerpb.RegisterBuilderResponse, error) {
+	builderID := uuid.NewString()
+	log.Printf("builder registered: id=%s hostname=%s", builderID, req.GetHostname())
+	return &schedulerpb.RegisterBuilderResponse{BuilderId: builderID}, nil
+}
+
+// ClaimBuild is the builder-side counterpart of AssignTask: a long-lived,
+// server-streaming call a builder opens once after registering, into which
+// BuildDispatch pushes BuildAssignments as they're placed.
+func (s *Server) ClaimBuild(req *schedulerpb.ClaimBuildRequest, stream schedulerpb.SchedulerWorker_ClaimBuildServer) error {
+	builderID := req.GetBuilderId()
+
+	bc := &builderConn{
+		id:            builderID,
+		maxConcurrent: req.GetMaxConcurrentBuilds(),
+		ch:            make(chan *schedulerpb.BuildAssignment, 16),
+	}
+
+	s.mu.Lock()
+	s.builders[builderID] = bc
+	s.mu.Unlock()
+
+	log.Printf("builder stream opened: id=%s", builderID)
+
+	defer func() {
+		s.mu.Lock()
+		delete(s.builders, builderID)
+		s.mu.Unlock()
+		log.Printf("builder stream closed: id=%s", builderID)
+	}()
+
+	for {
+		select {
+		case <-stream.Context().Done():
+			return nil
+		case assignment := <-bc.ch:
+			if err := stream.Send(assignment); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// ReportBuildCompleted records a successfully compiled artifact and, if the
+// task is now READY (its dependencies were already satisfied), pushes it
+// onto the execution-ready queue — the same worker dispatch path used by
+// any other READY task, unaware its binary_uri came from a build rather
+// than a direct upload.
+func (s *Server) ReportBuildCompleted(ctx context.Context, req *schedulerpb.ReportBuildCompletedRequest) (*schedulerpb.Empty, error) {
+	ready, err := s.store.CompleteBuild(ctx, req.GetTaskId(), req.GetBinaryUri(), req.GetBinarySha256(), req.GetBuildLogUri())
+	if err != nil {
+		return nil, err
+	}
+	s.releaseBuildSlot(req.GetBuilderId())
+	if err := s.queue.ReleaseLease(ctx, req.GetTaskId(), req.GetBuilderId()); err != nil {
+		log.Printf("release lease for task %s: %v", req.GetTaskId(), err)
+	}
+	if ready {
+		task, err := s.store.GetTaskByID(ctx, req.GetTaskId())
+		if err != nil {
+			log.Printf("load task %s after build: %v", req.GetTaskId(), err)
+		} else if err := s.queue.EnqueueReady(ctx, task.ID, task.Priority); err != nil {
+			log.Printf("enqueue built task %s: %v", task.ID, err)
+		}
+	}
+	log.Printf("build completed: task=%s binary_uri=%s", req.GetTaskId(), req.GetBinaryUri())
+	return &schedulerpb.Empty{}, nil
+}
+
+// ReportBuildFailed marks a task permanently FAILED — compile errors don't
+// get retried the way transient execution failures do; the source needs
+// fixing and re-uploading.
+func (s *Server) ReportBuildFailed(ctx context.Context, req *schedulerpb.ReportBuildFailedRequest) (*schedulerpb.Empty, error) {
+	cancelled, err := s.store.FailBuild(ctx, req.GetTaskId(), req.GetFailureReason(), req.GetBuildLogUri())
+	if err != nil {
+		return nil, err
+	}
+	s.releaseBuildSlot(req.GetBuilderId())
+	if err := s.queue.ReleaseLease(ctx, req.GetTaskId(), req.GetBuilderId()); err != nil {
+		log.Printf("release lease for task %s: %v", req.GetTaskId(), err)
+	}
+	log.Printf("build failed: task=%s reason=%q cascaded_cancel=%d", req.GetTaskId(), req.GetFailureReason(), len(cancelled))
+	return &schedulerpb.Empty{}, nil
+}
+
+func (s *Server) releaseBuildSlot(builderID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if b, ok := s.builders[builderID]; ok && b.inFlight > 0 {
+		b.inFlight--
+	}
 }

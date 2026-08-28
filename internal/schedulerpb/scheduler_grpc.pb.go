@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v7.35.1
-// source: scheduler.proto
+// source: api/proto/scheduler.proto
 
 package schedulerpb
 
@@ -19,13 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SchedulerWorker_RegisterWorker_FullMethodName  = "/schedulerpb.SchedulerWorker/RegisterWorker"
-	SchedulerWorker_Heartbeat_FullMethodName       = "/schedulerpb.SchedulerWorker/Heartbeat"
-	SchedulerWorker_AssignTask_FullMethodName      = "/schedulerpb.SchedulerWorker/AssignTask"
-	SchedulerWorker_ReportStarted_FullMethodName   = "/schedulerpb.SchedulerWorker/ReportStarted"
-	SchedulerWorker_ReportCompleted_FullMethodName = "/schedulerpb.SchedulerWorker/ReportCompleted"
-	SchedulerWorker_ReportFailed_FullMethodName    = "/schedulerpb.SchedulerWorker/ReportFailed"
-	SchedulerWorker_RenewLease_FullMethodName      = "/schedulerpb.SchedulerWorker/RenewLease"
+	SchedulerWorker_RegisterWorker_FullMethodName       = "/schedulerpb.SchedulerWorker/RegisterWorker"
+	SchedulerWorker_Heartbeat_FullMethodName            = "/schedulerpb.SchedulerWorker/Heartbeat"
+	SchedulerWorker_AssignTask_FullMethodName           = "/schedulerpb.SchedulerWorker/AssignTask"
+	SchedulerWorker_ReportStarted_FullMethodName        = "/schedulerpb.SchedulerWorker/ReportStarted"
+	SchedulerWorker_ReportCompleted_FullMethodName      = "/schedulerpb.SchedulerWorker/ReportCompleted"
+	SchedulerWorker_ReportFailed_FullMethodName         = "/schedulerpb.SchedulerWorker/ReportFailed"
+	SchedulerWorker_RenewLease_FullMethodName           = "/schedulerpb.SchedulerWorker/RenewLease"
+	SchedulerWorker_RegisterBuilder_FullMethodName      = "/schedulerpb.SchedulerWorker/RegisterBuilder"
+	SchedulerWorker_ClaimBuild_FullMethodName           = "/schedulerpb.SchedulerWorker/ClaimBuild"
+	SchedulerWorker_ReportBuildCompleted_FullMethodName = "/schedulerpb.SchedulerWorker/ReportBuildCompleted"
+	SchedulerWorker_ReportBuildFailed_FullMethodName    = "/schedulerpb.SchedulerWorker/ReportBuildFailed"
 )
 
 // SchedulerWorkerClient is the client API for SchedulerWorker service.
@@ -47,8 +51,21 @@ type SchedulerWorkerClient interface {
 	// RenewLease keeps a worker's ownership of a RUNNING task's lease alive.
 	// A worker calls this periodically while executing; if it stops (crash,
 	// partition), the lease expires in Redis and the task becomes eligible
-	// for recovery.
+	// for recovery. Builders reuse this same RPC for BUILDING tasks — lease
+	// keys are just taskID -> ownerID strings, agnostic to whether the owner
+	// is a worker or a builder.
 	RenewLease(ctx context.Context, in *RenewLeaseRequest, opts ...grpc.CallOption) (*RenewLeaseResponse, error)
+	// RegisterBuilder and ClaimBuild are the builder-side counterparts of
+	// RegisterWorker/AssignTask, for the generator service that compiles a
+	// task's file_uri source into a binary_uri artifact before it becomes
+	// runnable. Builders are tracked only in the scheduler's in-memory
+	// registry (no durable capacity like workers/RegisterWorker persists) —
+	// build concurrency is a simple slot count, not placement state that
+	// needs to survive a scheduler restart.
+	RegisterBuilder(ctx context.Context, in *RegisterBuilderRequest, opts ...grpc.CallOption) (*RegisterBuilderResponse, error)
+	ClaimBuild(ctx context.Context, in *ClaimBuildRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BuildAssignment], error)
+	ReportBuildCompleted(ctx context.Context, in *ReportBuildCompletedRequest, opts ...grpc.CallOption) (*Empty, error)
+	ReportBuildFailed(ctx context.Context, in *ReportBuildFailedRequest, opts ...grpc.CallOption) (*Empty, error)
 }
 
 type schedulerWorkerClient struct {
@@ -138,6 +155,55 @@ func (c *schedulerWorkerClient) RenewLease(ctx context.Context, in *RenewLeaseRe
 	return out, nil
 }
 
+func (c *schedulerWorkerClient) RegisterBuilder(ctx context.Context, in *RegisterBuilderRequest, opts ...grpc.CallOption) (*RegisterBuilderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RegisterBuilderResponse)
+	err := c.cc.Invoke(ctx, SchedulerWorker_RegisterBuilder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *schedulerWorkerClient) ClaimBuild(ctx context.Context, in *ClaimBuildRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BuildAssignment], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &SchedulerWorker_ServiceDesc.Streams[1], SchedulerWorker_ClaimBuild_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[ClaimBuildRequest, BuildAssignment]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SchedulerWorker_ClaimBuildClient = grpc.ServerStreamingClient[BuildAssignment]
+
+func (c *schedulerWorkerClient) ReportBuildCompleted(ctx context.Context, in *ReportBuildCompletedRequest, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, SchedulerWorker_ReportBuildCompleted_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *schedulerWorkerClient) ReportBuildFailed(ctx context.Context, in *ReportBuildFailedRequest, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, SchedulerWorker_ReportBuildFailed_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SchedulerWorkerServer is the server API for SchedulerWorker service.
 // All implementations must embed UnimplementedSchedulerWorkerServer
 // for forward compatibility.
@@ -157,8 +223,21 @@ type SchedulerWorkerServer interface {
 	// RenewLease keeps a worker's ownership of a RUNNING task's lease alive.
 	// A worker calls this periodically while executing; if it stops (crash,
 	// partition), the lease expires in Redis and the task becomes eligible
-	// for recovery.
+	// for recovery. Builders reuse this same RPC for BUILDING tasks — lease
+	// keys are just taskID -> ownerID strings, agnostic to whether the owner
+	// is a worker or a builder.
 	RenewLease(context.Context, *RenewLeaseRequest) (*RenewLeaseResponse, error)
+	// RegisterBuilder and ClaimBuild are the builder-side counterparts of
+	// RegisterWorker/AssignTask, for the generator service that compiles a
+	// task's file_uri source into a binary_uri artifact before it becomes
+	// runnable. Builders are tracked only in the scheduler's in-memory
+	// registry (no durable capacity like workers/RegisterWorker persists) —
+	// build concurrency is a simple slot count, not placement state that
+	// needs to survive a scheduler restart.
+	RegisterBuilder(context.Context, *RegisterBuilderRequest) (*RegisterBuilderResponse, error)
+	ClaimBuild(*ClaimBuildRequest, grpc.ServerStreamingServer[BuildAssignment]) error
+	ReportBuildCompleted(context.Context, *ReportBuildCompletedRequest) (*Empty, error)
+	ReportBuildFailed(context.Context, *ReportBuildFailedRequest) (*Empty, error)
 	mustEmbedUnimplementedSchedulerWorkerServer()
 }
 
@@ -189,6 +268,18 @@ func (UnimplementedSchedulerWorkerServer) ReportFailed(context.Context, *ReportF
 }
 func (UnimplementedSchedulerWorkerServer) RenewLease(context.Context, *RenewLeaseRequest) (*RenewLeaseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RenewLease not implemented")
+}
+func (UnimplementedSchedulerWorkerServer) RegisterBuilder(context.Context, *RegisterBuilderRequest) (*RegisterBuilderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RegisterBuilder not implemented")
+}
+func (UnimplementedSchedulerWorkerServer) ClaimBuild(*ClaimBuildRequest, grpc.ServerStreamingServer[BuildAssignment]) error {
+	return status.Error(codes.Unimplemented, "method ClaimBuild not implemented")
+}
+func (UnimplementedSchedulerWorkerServer) ReportBuildCompleted(context.Context, *ReportBuildCompletedRequest) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportBuildCompleted not implemented")
+}
+func (UnimplementedSchedulerWorkerServer) ReportBuildFailed(context.Context, *ReportBuildFailedRequest) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportBuildFailed not implemented")
 }
 func (UnimplementedSchedulerWorkerServer) mustEmbedUnimplementedSchedulerWorkerServer() {}
 func (UnimplementedSchedulerWorkerServer) testEmbeddedByValue()                         {}
@@ -330,6 +421,71 @@ func _SchedulerWorker_RenewLease_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SchedulerWorker_RegisterBuilder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegisterBuilderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SchedulerWorkerServer).RegisterBuilder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SchedulerWorker_RegisterBuilder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SchedulerWorkerServer).RegisterBuilder(ctx, req.(*RegisterBuilderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SchedulerWorker_ClaimBuild_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(ClaimBuildRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(SchedulerWorkerServer).ClaimBuild(m, &grpc.GenericServerStream[ClaimBuildRequest, BuildAssignment]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SchedulerWorker_ClaimBuildServer = grpc.ServerStreamingServer[BuildAssignment]
+
+func _SchedulerWorker_ReportBuildCompleted_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportBuildCompletedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SchedulerWorkerServer).ReportBuildCompleted(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SchedulerWorker_ReportBuildCompleted_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SchedulerWorkerServer).ReportBuildCompleted(ctx, req.(*ReportBuildCompletedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SchedulerWorker_ReportBuildFailed_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportBuildFailedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SchedulerWorkerServer).ReportBuildFailed(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SchedulerWorker_ReportBuildFailed_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SchedulerWorkerServer).ReportBuildFailed(ctx, req.(*ReportBuildFailedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SchedulerWorker_ServiceDesc is the grpc.ServiceDesc for SchedulerWorker service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -361,6 +517,18 @@ var SchedulerWorker_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "RenewLease",
 			Handler:    _SchedulerWorker_RenewLease_Handler,
 		},
+		{
+			MethodName: "RegisterBuilder",
+			Handler:    _SchedulerWorker_RegisterBuilder_Handler,
+		},
+		{
+			MethodName: "ReportBuildCompleted",
+			Handler:    _SchedulerWorker_ReportBuildCompleted_Handler,
+		},
+		{
+			MethodName: "ReportBuildFailed",
+			Handler:    _SchedulerWorker_ReportBuildFailed_Handler,
+		},
 	},
 	Streams: []grpc.StreamDesc{
 		{
@@ -368,6 +536,11 @@ var SchedulerWorker_ServiceDesc = grpc.ServiceDesc{
 			Handler:       _SchedulerWorker_AssignTask_Handler,
 			ServerStreams: true,
 		},
+		{
+			StreamName:    "ClaimBuild",
+			Handler:       _SchedulerWorker_ClaimBuild_Handler,
+			ServerStreams: true,
+		},
 	},
-	Metadata: "scheduler.proto",
+	Metadata: "api/proto/scheduler.proto",
 }

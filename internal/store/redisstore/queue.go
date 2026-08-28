@@ -14,6 +14,12 @@ import (
 // composite of priority and enqueue time — see Score for the ordering.
 const readyKey = "ready"
 
+// buildReadyKey is the build-queue counterpart of readyKey: tasks that need
+// compiling before they're runnable. Kept as its own sorted set rather than
+// sharing readyKey, since a build-ready task and an execution-ready task are
+// consumed by different dispatch loops (BuildDispatch vs Dispatch).
+const buildReadyKey = "build-ready"
+
 type Queue struct {
 	client *redis.Client
 }
@@ -79,6 +85,29 @@ func (q *Queue) ReadyLen(ctx context.Context) (int64, error) {
 // false, nil) on timeout rather than busy-polling PopReady.
 func (q *Queue) BlockingPopReady(ctx context.Context, timeout time.Duration) (string, bool, error) {
 	res, err := q.client.BZPopMin(ctx, timeout, readyKey).Result()
+	if err == redis.Nil {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	taskID, _ := res.Member.(string)
+	return taskID, true, nil
+}
+
+// EnqueueBuildReady adds a task to the build-ready queue. Call it whenever a
+// task transitions into AWAITING_BUILD, whether at job submission or after
+// a build-lease recovery.
+func (q *Queue) EnqueueBuildReady(ctx context.Context, taskID string, priority int16) error {
+	return q.client.ZAdd(ctx, buildReadyKey, redis.Z{
+		Score:  Score(priority, time.Now()),
+		Member: taskID,
+	}).Err()
+}
+
+// BlockingPopBuildReady is the build-queue counterpart of BlockingPopReady.
+func (q *Queue) BlockingPopBuildReady(ctx context.Context, timeout time.Duration) (string, bool, error) {
+	res, err := q.client.BZPopMin(ctx, timeout, buildReadyKey).Result()
 	if err == redis.Nil {
 		return "", false, nil
 	}

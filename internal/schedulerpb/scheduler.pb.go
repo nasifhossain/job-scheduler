@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        v7.35.1
-// source: scheduler.proto
+// source: api/proto/scheduler.proto
 
 package schedulerpb
 
@@ -32,7 +32,7 @@ type Capacity struct {
 
 func (x *Capacity) Reset() {
 	*x = Capacity{}
-	mi := &file_scheduler_proto_msgTypes[0]
+	mi := &file_api_proto_scheduler_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +44,7 @@ func (x *Capacity) String() string {
 func (*Capacity) ProtoMessage() {}
 
 func (x *Capacity) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[0]
+	mi := &file_api_proto_scheduler_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +57,7 @@ func (x *Capacity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Capacity.ProtoReflect.Descriptor instead.
 func (*Capacity) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *Capacity) GetCpuMillis() int32 {
@@ -91,7 +91,7 @@ type RegisterWorkerRequest struct {
 
 func (x *RegisterWorkerRequest) Reset() {
 	*x = RegisterWorkerRequest{}
-	mi := &file_scheduler_proto_msgTypes[1]
+	mi := &file_api_proto_scheduler_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -103,7 +103,7 @@ func (x *RegisterWorkerRequest) String() string {
 func (*RegisterWorkerRequest) ProtoMessage() {}
 
 func (x *RegisterWorkerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[1]
+	mi := &file_api_proto_scheduler_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -116,7 +116,7 @@ func (x *RegisterWorkerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterWorkerRequest.ProtoReflect.Descriptor instead.
 func (*RegisterWorkerRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{1}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *RegisterWorkerRequest) GetHostname() string {
@@ -142,7 +142,7 @@ type RegisterWorkerResponse struct {
 
 func (x *RegisterWorkerResponse) Reset() {
 	*x = RegisterWorkerResponse{}
-	mi := &file_scheduler_proto_msgTypes[2]
+	mi := &file_api_proto_scheduler_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -154,7 +154,7 @@ func (x *RegisterWorkerResponse) String() string {
 func (*RegisterWorkerResponse) ProtoMessage() {}
 
 func (x *RegisterWorkerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[2]
+	mi := &file_api_proto_scheduler_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -167,7 +167,7 @@ func (x *RegisterWorkerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterWorkerResponse.ProtoReflect.Descriptor instead.
 func (*RegisterWorkerResponse) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{2}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *RegisterWorkerResponse) GetWorkerId() string {
@@ -186,7 +186,7 @@ type HeartbeatRequest struct {
 
 func (x *HeartbeatRequest) Reset() {
 	*x = HeartbeatRequest{}
-	mi := &file_scheduler_proto_msgTypes[3]
+	mi := &file_api_proto_scheduler_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -198,7 +198,7 @@ func (x *HeartbeatRequest) String() string {
 func (*HeartbeatRequest) ProtoMessage() {}
 
 func (x *HeartbeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[3]
+	mi := &file_api_proto_scheduler_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -211,7 +211,7 @@ func (x *HeartbeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatRequest.ProtoReflect.Descriptor instead.
 func (*HeartbeatRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{3}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *HeartbeatRequest) GetWorkerId() string {
@@ -229,7 +229,7 @@ type HeartbeatResponse struct {
 
 func (x *HeartbeatResponse) Reset() {
 	*x = HeartbeatResponse{}
-	mi := &file_scheduler_proto_msgTypes[4]
+	mi := &file_api_proto_scheduler_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -241,7 +241,7 @@ func (x *HeartbeatResponse) String() string {
 func (*HeartbeatResponse) ProtoMessage() {}
 
 func (x *HeartbeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[4]
+	mi := &file_api_proto_scheduler_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -254,7 +254,7 @@ func (x *HeartbeatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatResponse.ProtoReflect.Descriptor instead.
 func (*HeartbeatResponse) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{4}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{4}
 }
 
 type AssignTaskRequest struct {
@@ -266,7 +266,7 @@ type AssignTaskRequest struct {
 
 func (x *AssignTaskRequest) Reset() {
 	*x = AssignTaskRequest{}
-	mi := &file_scheduler_proto_msgTypes[5]
+	mi := &file_api_proto_scheduler_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -278,7 +278,7 @@ func (x *AssignTaskRequest) String() string {
 func (*AssignTaskRequest) ProtoMessage() {}
 
 func (x *AssignTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[5]
+	mi := &file_api_proto_scheduler_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -291,7 +291,7 @@ func (x *AssignTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignTaskRequest.ProtoReflect.Descriptor instead.
 func (*AssignTaskRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{5}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AssignTaskRequest) GetWorkerId() string {
@@ -311,15 +311,21 @@ type TaskAssignment struct {
 	TimeoutSec int32                  `protobuf:"varint,6,opt,name=timeout_sec,json=timeoutSec,proto3" json:"timeout_sec,omitempty"`
 	// Docker image to run the command in. Empty means the worker should fall
 	// back to its own configured default image.
-	Image         string    `protobuf:"bytes,7,opt,name=image,proto3" json:"image,omitempty"`
-	Resources     *Capacity `protobuf:"bytes,8,opt,name=resources,proto3" json:"resources,omitempty"`
+	Image     string    `protobuf:"bytes,7,opt,name=image,proto3" json:"image,omitempty"`
+	Resources *Capacity `protobuf:"bytes,8,opt,name=resources,proto3" json:"resources,omitempty"`
+	// If set, the worker fetches this s3://bucket/key artifact and executes it
+	// directly instead of interpreting command via a shell. binary_sha256
+	// (hex) must also be set — the worker verifies the fetched bytes against
+	// it before executing anything.
+	BinaryUri     string `protobuf:"bytes,9,opt,name=binary_uri,json=binaryUri,proto3" json:"binary_uri,omitempty"`
+	BinarySha256  string `protobuf:"bytes,10,opt,name=binary_sha256,json=binarySha256,proto3" json:"binary_sha256,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TaskAssignment) Reset() {
 	*x = TaskAssignment{}
-	mi := &file_scheduler_proto_msgTypes[6]
+	mi := &file_api_proto_scheduler_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -331,7 +337,7 @@ func (x *TaskAssignment) String() string {
 func (*TaskAssignment) ProtoMessage() {}
 
 func (x *TaskAssignment) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[6]
+	mi := &file_api_proto_scheduler_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -344,7 +350,7 @@ func (x *TaskAssignment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskAssignment.ProtoReflect.Descriptor instead.
 func (*TaskAssignment) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{6}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *TaskAssignment) GetTaskId() string {
@@ -403,6 +409,20 @@ func (x *TaskAssignment) GetResources() *Capacity {
 	return nil
 }
 
+func (x *TaskAssignment) GetBinaryUri() string {
+	if x != nil {
+		return x.BinaryUri
+	}
+	return ""
+}
+
+func (x *TaskAssignment) GetBinarySha256() string {
+	if x != nil {
+		return x.BinarySha256
+	}
+	return ""
+}
+
 type ReportStartedRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkerId      string                 `protobuf:"bytes,1,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
@@ -413,7 +433,7 @@ type ReportStartedRequest struct {
 
 func (x *ReportStartedRequest) Reset() {
 	*x = ReportStartedRequest{}
-	mi := &file_scheduler_proto_msgTypes[7]
+	mi := &file_api_proto_scheduler_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -425,7 +445,7 @@ func (x *ReportStartedRequest) String() string {
 func (*ReportStartedRequest) ProtoMessage() {}
 
 func (x *ReportStartedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[7]
+	mi := &file_api_proto_scheduler_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -438,7 +458,7 @@ func (x *ReportStartedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportStartedRequest.ProtoReflect.Descriptor instead.
 func (*ReportStartedRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{7}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReportStartedRequest) GetWorkerId() string {
@@ -467,7 +487,7 @@ type ReportCompletedRequest struct {
 
 func (x *ReportCompletedRequest) Reset() {
 	*x = ReportCompletedRequest{}
-	mi := &file_scheduler_proto_msgTypes[8]
+	mi := &file_api_proto_scheduler_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -479,7 +499,7 @@ func (x *ReportCompletedRequest) String() string {
 func (*ReportCompletedRequest) ProtoMessage() {}
 
 func (x *ReportCompletedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[8]
+	mi := &file_api_proto_scheduler_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -492,7 +512,7 @@ func (x *ReportCompletedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCompletedRequest.ProtoReflect.Descriptor instead.
 func (*ReportCompletedRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{8}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReportCompletedRequest) GetWorkerId() string {
@@ -536,7 +556,7 @@ type ReportFailedRequest struct {
 
 func (x *ReportFailedRequest) Reset() {
 	*x = ReportFailedRequest{}
-	mi := &file_scheduler_proto_msgTypes[9]
+	mi := &file_api_proto_scheduler_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -548,7 +568,7 @@ func (x *ReportFailedRequest) String() string {
 func (*ReportFailedRequest) ProtoMessage() {}
 
 func (x *ReportFailedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[9]
+	mi := &file_api_proto_scheduler_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -561,7 +581,7 @@ func (x *ReportFailedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportFailedRequest.ProtoReflect.Descriptor instead.
 func (*ReportFailedRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{9}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReportFailedRequest) GetWorkerId() string {
@@ -609,7 +629,7 @@ type RenewLeaseRequest struct {
 
 func (x *RenewLeaseRequest) Reset() {
 	*x = RenewLeaseRequest{}
-	mi := &file_scheduler_proto_msgTypes[10]
+	mi := &file_api_proto_scheduler_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -621,7 +641,7 @@ func (x *RenewLeaseRequest) String() string {
 func (*RenewLeaseRequest) ProtoMessage() {}
 
 func (x *RenewLeaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[10]
+	mi := &file_api_proto_scheduler_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -634,7 +654,7 @@ func (x *RenewLeaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewLeaseRequest.ProtoReflect.Descriptor instead.
 func (*RenewLeaseRequest) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{10}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RenewLeaseRequest) GetWorkerId() string {
@@ -660,7 +680,7 @@ type RenewLeaseResponse struct {
 
 func (x *RenewLeaseResponse) Reset() {
 	*x = RenewLeaseResponse{}
-	mi := &file_scheduler_proto_msgTypes[11]
+	mi := &file_api_proto_scheduler_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -672,7 +692,7 @@ func (x *RenewLeaseResponse) String() string {
 func (*RenewLeaseResponse) ProtoMessage() {}
 
 func (x *RenewLeaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[11]
+	mi := &file_api_proto_scheduler_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -685,7 +705,7 @@ func (x *RenewLeaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewLeaseResponse.ProtoReflect.Descriptor instead.
 func (*RenewLeaseResponse) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{11}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RenewLeaseResponse) GetGranted() bool {
@@ -693,6 +713,384 @@ func (x *RenewLeaseResponse) GetGranted() bool {
 		return x.Granted
 	}
 	return false
+}
+
+type RegisterBuilderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hostname      string                 `protobuf:"bytes,1,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterBuilderRequest) Reset() {
+	*x = RegisterBuilderRequest{}
+	mi := &file_api_proto_scheduler_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterBuilderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterBuilderRequest) ProtoMessage() {}
+
+func (x *RegisterBuilderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_scheduler_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterBuilderRequest.ProtoReflect.Descriptor instead.
+func (*RegisterBuilderRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *RegisterBuilderRequest) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+type RegisterBuilderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BuilderId     string                 `protobuf:"bytes,1,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterBuilderResponse) Reset() {
+	*x = RegisterBuilderResponse{}
+	mi := &file_api_proto_scheduler_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterBuilderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterBuilderResponse) ProtoMessage() {}
+
+func (x *RegisterBuilderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_scheduler_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterBuilderResponse.ProtoReflect.Descriptor instead.
+func (*RegisterBuilderResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RegisterBuilderResponse) GetBuilderId() string {
+	if x != nil {
+		return x.BuilderId
+	}
+	return ""
+}
+
+type ClaimBuildRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	BuilderId string                 `protobuf:"bytes,1,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
+	// Declared here rather than at RegisterBuilder time since, unlike worker
+	// capacity, it's never persisted to Postgres — nothing to load back when
+	// the stream opens, so the builder just states it directly.
+	MaxConcurrentBuilds int32 `protobuf:"varint,2,opt,name=max_concurrent_builds,json=maxConcurrentBuilds,proto3" json:"max_concurrent_builds,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ClaimBuildRequest) Reset() {
+	*x = ClaimBuildRequest{}
+	mi := &file_api_proto_scheduler_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimBuildRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimBuildRequest) ProtoMessage() {}
+
+func (x *ClaimBuildRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_scheduler_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimBuildRequest.ProtoReflect.Descriptor instead.
+func (*ClaimBuildRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ClaimBuildRequest) GetBuilderId() string {
+	if x != nil {
+		return x.BuilderId
+	}
+	return ""
+}
+
+func (x *ClaimBuildRequest) GetMaxConcurrentBuilds() int32 {
+	if x != nil {
+		return x.MaxConcurrentBuilds
+	}
+	return 0
+}
+
+type BuildAssignment struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	TaskId  string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	JobId   string                 `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	TaskKey string                 `protobuf:"bytes,3,opt,name=task_key,json=taskKey,proto3" json:"task_key,omitempty"`
+	// s3://bucket/key reference to the source file the builder must fetch and
+	// compile/bundle.
+	FileUri string `protobuf:"bytes,4,opt,name=file_uri,json=fileUri,proto3" json:"file_uri,omitempty"`
+	// One of the generator's supported languages: c, cpp, java, javascript,
+	// python, go.
+	Language      string `protobuf:"bytes,5,opt,name=language,proto3" json:"language,omitempty"`
+	AttemptNo     int32  `protobuf:"varint,6,opt,name=attempt_no,json=attemptNo,proto3" json:"attempt_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildAssignment) Reset() {
+	*x = BuildAssignment{}
+	mi := &file_api_proto_scheduler_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildAssignment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildAssignment) ProtoMessage() {}
+
+func (x *BuildAssignment) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_scheduler_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildAssignment.ProtoReflect.Descriptor instead.
+func (*BuildAssignment) Descriptor() ([]byte, []int) {
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *BuildAssignment) GetTaskId() string {
+	if x != nil {
+		return x.TaskId
+	}
+	return ""
+}
+
+func (x *BuildAssignment) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *BuildAssignment) GetTaskKey() string {
+	if x != nil {
+		return x.TaskKey
+	}
+	return ""
+}
+
+func (x *BuildAssignment) GetFileUri() string {
+	if x != nil {
+		return x.FileUri
+	}
+	return ""
+}
+
+func (x *BuildAssignment) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *BuildAssignment) GetAttemptNo() int32 {
+	if x != nil {
+		return x.AttemptNo
+	}
+	return 0
+}
+
+type ReportBuildCompletedRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	BuilderId string                 `protobuf:"bytes,1,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
+	TaskId    string                 `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	// s3://bucket/key reference to the compiled artifact the builder uploaded.
+	BinaryUri    string `protobuf:"bytes,3,opt,name=binary_uri,json=binaryUri,proto3" json:"binary_uri,omitempty"`
+	BinarySha256 string `protobuf:"bytes,4,opt,name=binary_sha256,json=binarySha256,proto3" json:"binary_sha256,omitempty"`
+	// s3://bucket/key reference to the build's captured stdout/stderr, for
+	// debugging even a successful build (e.g. compiler warnings).
+	BuildLogUri   string `protobuf:"bytes,5,opt,name=build_log_uri,json=buildLogUri,proto3" json:"build_log_uri,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportBuildCompletedRequest) Reset() {
+	*x = ReportBuildCompletedRequest{}
+	mi := &file_api_proto_scheduler_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportBuildCompletedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportBuildCompletedRequest) ProtoMessage() {}
+
+func (x *ReportBuildCompletedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_scheduler_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportBuildCompletedRequest.ProtoReflect.Descriptor instead.
+func (*ReportBuildCompletedRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ReportBuildCompletedRequest) GetBuilderId() string {
+	if x != nil {
+		return x.BuilderId
+	}
+	return ""
+}
+
+func (x *ReportBuildCompletedRequest) GetTaskId() string {
+	if x != nil {
+		return x.TaskId
+	}
+	return ""
+}
+
+func (x *ReportBuildCompletedRequest) GetBinaryUri() string {
+	if x != nil {
+		return x.BinaryUri
+	}
+	return ""
+}
+
+func (x *ReportBuildCompletedRequest) GetBinarySha256() string {
+	if x != nil {
+		return x.BinarySha256
+	}
+	return ""
+}
+
+func (x *ReportBuildCompletedRequest) GetBuildLogUri() string {
+	if x != nil {
+		return x.BuildLogUri
+	}
+	return ""
+}
+
+type ReportBuildFailedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BuilderId     string                 `protobuf:"bytes,1,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
+	TaskId        string                 `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	FailureReason string                 `protobuf:"bytes,3,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`
+	BuildLogUri   string                 `protobuf:"bytes,4,opt,name=build_log_uri,json=buildLogUri,proto3" json:"build_log_uri,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportBuildFailedRequest) Reset() {
+	*x = ReportBuildFailedRequest{}
+	mi := &file_api_proto_scheduler_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportBuildFailedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportBuildFailedRequest) ProtoMessage() {}
+
+func (x *ReportBuildFailedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_scheduler_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportBuildFailedRequest.ProtoReflect.Descriptor instead.
+func (*ReportBuildFailedRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ReportBuildFailedRequest) GetBuilderId() string {
+	if x != nil {
+		return x.BuilderId
+	}
+	return ""
+}
+
+func (x *ReportBuildFailedRequest) GetTaskId() string {
+	if x != nil {
+		return x.TaskId
+	}
+	return ""
+}
+
+func (x *ReportBuildFailedRequest) GetFailureReason() string {
+	if x != nil {
+		return x.FailureReason
+	}
+	return ""
+}
+
+func (x *ReportBuildFailedRequest) GetBuildLogUri() string {
+	if x != nil {
+		return x.BuildLogUri
+	}
+	return ""
 }
 
 type Empty struct {
@@ -703,7 +1101,7 @@ type Empty struct {
 
 func (x *Empty) Reset() {
 	*x = Empty{}
-	mi := &file_scheduler_proto_msgTypes[12]
+	mi := &file_api_proto_scheduler_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -715,7 +1113,7 @@ func (x *Empty) String() string {
 func (*Empty) ProtoMessage() {}
 
 func (x *Empty) ProtoReflect() protoreflect.Message {
-	mi := &file_scheduler_proto_msgTypes[12]
+	mi := &file_api_proto_scheduler_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -728,14 +1126,14 @@ func (x *Empty) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Empty.ProtoReflect.Descriptor instead.
 func (*Empty) Descriptor() ([]byte, []int) {
-	return file_scheduler_proto_rawDescGZIP(), []int{12}
+	return file_api_proto_scheduler_proto_rawDescGZIP(), []int{18}
 }
 
-var File_scheduler_proto protoreflect.FileDescriptor
+var File_api_proto_scheduler_proto protoreflect.FileDescriptor
 
-const file_scheduler_proto_rawDesc = "" +
+const file_api_proto_scheduler_proto_rawDesc = "" +
 	"\n" +
-	"\x0fscheduler.proto\x12\vschedulerpb\"c\n" +
+	"\x19api/proto/scheduler.proto\x12\vschedulerpb\"c\n" +
 	"\bCapacity\x12\x1d\n" +
 	"\n" +
 	"cpu_millis\x18\x01 \x01(\x05R\tcpuMillis\x12\x1b\n" +
@@ -750,7 +1148,7 @@ const file_scheduler_proto_rawDesc = "" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\x13\n" +
 	"\x11HeartbeatResponse\"0\n" +
 	"\x11AssignTaskRequest\x12\x1b\n" +
-	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\x80\x02\n" +
+	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\xc4\x02\n" +
 	"\x0eTaskAssignment\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x15\n" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x19\n" +
@@ -761,7 +1159,11 @@ const file_scheduler_proto_rawDesc = "" +
 	"\vtimeout_sec\x18\x06 \x01(\x05R\n" +
 	"timeoutSec\x12\x14\n" +
 	"\x05image\x18\a \x01(\tR\x05image\x123\n" +
-	"\tresources\x18\b \x01(\v2\x15.schedulerpb.CapacityR\tresources\"L\n" +
+	"\tresources\x18\b \x01(\v2\x15.schedulerpb.CapacityR\tresources\x12\x1d\n" +
+	"\n" +
+	"binary_uri\x18\t \x01(\tR\tbinaryUri\x12#\n" +
+	"\rbinary_sha256\x18\n" +
+	" \x01(\tR\fbinarySha256\"L\n" +
 	"\x14ReportStartedRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\"\x84\x01\n" +
@@ -780,8 +1182,39 @@ const file_scheduler_proto_rawDesc = "" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\".\n" +
 	"\x12RenewLeaseResponse\x12\x18\n" +
-	"\agranted\x18\x01 \x01(\bR\agranted\"\a\n" +
-	"\x05Empty2\xae\x04\n" +
+	"\agranted\x18\x01 \x01(\bR\agranted\"4\n" +
+	"\x16RegisterBuilderRequest\x12\x1a\n" +
+	"\bhostname\x18\x01 \x01(\tR\bhostname\"8\n" +
+	"\x17RegisterBuilderResponse\x12\x1d\n" +
+	"\n" +
+	"builder_id\x18\x01 \x01(\tR\tbuilderId\"f\n" +
+	"\x11ClaimBuildRequest\x12\x1d\n" +
+	"\n" +
+	"builder_id\x18\x01 \x01(\tR\tbuilderId\x122\n" +
+	"\x15max_concurrent_builds\x18\x02 \x01(\x05R\x13maxConcurrentBuilds\"\xb2\x01\n" +
+	"\x0fBuildAssignment\x12\x17\n" +
+	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x15\n" +
+	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x19\n" +
+	"\btask_key\x18\x03 \x01(\tR\ataskKey\x12\x19\n" +
+	"\bfile_uri\x18\x04 \x01(\tR\afileUri\x12\x1a\n" +
+	"\blanguage\x18\x05 \x01(\tR\blanguage\x12\x1d\n" +
+	"\n" +
+	"attempt_no\x18\x06 \x01(\x05R\tattemptNo\"\xbd\x01\n" +
+	"\x1bReportBuildCompletedRequest\x12\x1d\n" +
+	"\n" +
+	"builder_id\x18\x01 \x01(\tR\tbuilderId\x12\x17\n" +
+	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12\x1d\n" +
+	"\n" +
+	"binary_uri\x18\x03 \x01(\tR\tbinaryUri\x12#\n" +
+	"\rbinary_sha256\x18\x04 \x01(\tR\fbinarySha256\x12\"\n" +
+	"\rbuild_log_uri\x18\x05 \x01(\tR\vbuildLogUri\"\x9d\x01\n" +
+	"\x18ReportBuildFailedRequest\x12\x1d\n" +
+	"\n" +
+	"builder_id\x18\x01 \x01(\tR\tbuilderId\x12\x17\n" +
+	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12%\n" +
+	"\x0efailure_reason\x18\x03 \x01(\tR\rfailureReason\x12\"\n" +
+	"\rbuild_log_uri\x18\x04 \x01(\tR\vbuildLogUri\"\a\n" +
+	"\x05Empty2\x80\a\n" +
 	"\x0fSchedulerWorker\x12Y\n" +
 	"\x0eRegisterWorker\x12\".schedulerpb.RegisterWorkerRequest\x1a#.schedulerpb.RegisterWorkerResponse\x12J\n" +
 	"\tHeartbeat\x12\x1d.schedulerpb.HeartbeatRequest\x1a\x1e.schedulerpb.HeartbeatResponse\x12K\n" +
@@ -791,37 +1224,48 @@ const file_scheduler_proto_rawDesc = "" +
 	"\x0fReportCompleted\x12#.schedulerpb.ReportCompletedRequest\x1a\x12.schedulerpb.Empty\x12D\n" +
 	"\fReportFailed\x12 .schedulerpb.ReportFailedRequest\x1a\x12.schedulerpb.Empty\x12M\n" +
 	"\n" +
-	"RenewLease\x12\x1e.schedulerpb.RenewLeaseRequest\x1a\x1f.schedulerpb.RenewLeaseResponseB<Z:github.com/nasifhossain/job-scheduler/internal/schedulerpbb\x06proto3"
+	"RenewLease\x12\x1e.schedulerpb.RenewLeaseRequest\x1a\x1f.schedulerpb.RenewLeaseResponse\x12\\\n" +
+	"\x0fRegisterBuilder\x12#.schedulerpb.RegisterBuilderRequest\x1a$.schedulerpb.RegisterBuilderResponse\x12L\n" +
+	"\n" +
+	"ClaimBuild\x12\x1e.schedulerpb.ClaimBuildRequest\x1a\x1c.schedulerpb.BuildAssignment0\x01\x12T\n" +
+	"\x14ReportBuildCompleted\x12(.schedulerpb.ReportBuildCompletedRequest\x1a\x12.schedulerpb.Empty\x12N\n" +
+	"\x11ReportBuildFailed\x12%.schedulerpb.ReportBuildFailedRequest\x1a\x12.schedulerpb.EmptyB<Z:github.com/nasifhossain/job-scheduler/internal/schedulerpbb\x06proto3"
 
 var (
-	file_scheduler_proto_rawDescOnce sync.Once
-	file_scheduler_proto_rawDescData []byte
+	file_api_proto_scheduler_proto_rawDescOnce sync.Once
+	file_api_proto_scheduler_proto_rawDescData []byte
 )
 
-func file_scheduler_proto_rawDescGZIP() []byte {
-	file_scheduler_proto_rawDescOnce.Do(func() {
-		file_scheduler_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_scheduler_proto_rawDesc), len(file_scheduler_proto_rawDesc)))
+func file_api_proto_scheduler_proto_rawDescGZIP() []byte {
+	file_api_proto_scheduler_proto_rawDescOnce.Do(func() {
+		file_api_proto_scheduler_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_scheduler_proto_rawDesc), len(file_api_proto_scheduler_proto_rawDesc)))
 	})
-	return file_scheduler_proto_rawDescData
+	return file_api_proto_scheduler_proto_rawDescData
 }
 
-var file_scheduler_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
-var file_scheduler_proto_goTypes = []any{
-	(*Capacity)(nil),               // 0: schedulerpb.Capacity
-	(*RegisterWorkerRequest)(nil),  // 1: schedulerpb.RegisterWorkerRequest
-	(*RegisterWorkerResponse)(nil), // 2: schedulerpb.RegisterWorkerResponse
-	(*HeartbeatRequest)(nil),       // 3: schedulerpb.HeartbeatRequest
-	(*HeartbeatResponse)(nil),      // 4: schedulerpb.HeartbeatResponse
-	(*AssignTaskRequest)(nil),      // 5: schedulerpb.AssignTaskRequest
-	(*TaskAssignment)(nil),         // 6: schedulerpb.TaskAssignment
-	(*ReportStartedRequest)(nil),   // 7: schedulerpb.ReportStartedRequest
-	(*ReportCompletedRequest)(nil), // 8: schedulerpb.ReportCompletedRequest
-	(*ReportFailedRequest)(nil),    // 9: schedulerpb.ReportFailedRequest
-	(*RenewLeaseRequest)(nil),      // 10: schedulerpb.RenewLeaseRequest
-	(*RenewLeaseResponse)(nil),     // 11: schedulerpb.RenewLeaseResponse
-	(*Empty)(nil),                  // 12: schedulerpb.Empty
+var file_api_proto_scheduler_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_api_proto_scheduler_proto_goTypes = []any{
+	(*Capacity)(nil),                    // 0: schedulerpb.Capacity
+	(*RegisterWorkerRequest)(nil),       // 1: schedulerpb.RegisterWorkerRequest
+	(*RegisterWorkerResponse)(nil),      // 2: schedulerpb.RegisterWorkerResponse
+	(*HeartbeatRequest)(nil),            // 3: schedulerpb.HeartbeatRequest
+	(*HeartbeatResponse)(nil),           // 4: schedulerpb.HeartbeatResponse
+	(*AssignTaskRequest)(nil),           // 5: schedulerpb.AssignTaskRequest
+	(*TaskAssignment)(nil),              // 6: schedulerpb.TaskAssignment
+	(*ReportStartedRequest)(nil),        // 7: schedulerpb.ReportStartedRequest
+	(*ReportCompletedRequest)(nil),      // 8: schedulerpb.ReportCompletedRequest
+	(*ReportFailedRequest)(nil),         // 9: schedulerpb.ReportFailedRequest
+	(*RenewLeaseRequest)(nil),           // 10: schedulerpb.RenewLeaseRequest
+	(*RenewLeaseResponse)(nil),          // 11: schedulerpb.RenewLeaseResponse
+	(*RegisterBuilderRequest)(nil),      // 12: schedulerpb.RegisterBuilderRequest
+	(*RegisterBuilderResponse)(nil),     // 13: schedulerpb.RegisterBuilderResponse
+	(*ClaimBuildRequest)(nil),           // 14: schedulerpb.ClaimBuildRequest
+	(*BuildAssignment)(nil),             // 15: schedulerpb.BuildAssignment
+	(*ReportBuildCompletedRequest)(nil), // 16: schedulerpb.ReportBuildCompletedRequest
+	(*ReportBuildFailedRequest)(nil),    // 17: schedulerpb.ReportBuildFailedRequest
+	(*Empty)(nil),                       // 18: schedulerpb.Empty
 }
-var file_scheduler_proto_depIdxs = []int32{
+var file_api_proto_scheduler_proto_depIdxs = []int32{
 	0,  // 0: schedulerpb.RegisterWorkerRequest.capacity:type_name -> schedulerpb.Capacity
 	0,  // 1: schedulerpb.TaskAssignment.resources:type_name -> schedulerpb.Capacity
 	1,  // 2: schedulerpb.SchedulerWorker.RegisterWorker:input_type -> schedulerpb.RegisterWorkerRequest
@@ -831,40 +1275,48 @@ var file_scheduler_proto_depIdxs = []int32{
 	8,  // 6: schedulerpb.SchedulerWorker.ReportCompleted:input_type -> schedulerpb.ReportCompletedRequest
 	9,  // 7: schedulerpb.SchedulerWorker.ReportFailed:input_type -> schedulerpb.ReportFailedRequest
 	10, // 8: schedulerpb.SchedulerWorker.RenewLease:input_type -> schedulerpb.RenewLeaseRequest
-	2,  // 9: schedulerpb.SchedulerWorker.RegisterWorker:output_type -> schedulerpb.RegisterWorkerResponse
-	4,  // 10: schedulerpb.SchedulerWorker.Heartbeat:output_type -> schedulerpb.HeartbeatResponse
-	6,  // 11: schedulerpb.SchedulerWorker.AssignTask:output_type -> schedulerpb.TaskAssignment
-	12, // 12: schedulerpb.SchedulerWorker.ReportStarted:output_type -> schedulerpb.Empty
-	12, // 13: schedulerpb.SchedulerWorker.ReportCompleted:output_type -> schedulerpb.Empty
-	12, // 14: schedulerpb.SchedulerWorker.ReportFailed:output_type -> schedulerpb.Empty
-	11, // 15: schedulerpb.SchedulerWorker.RenewLease:output_type -> schedulerpb.RenewLeaseResponse
-	9,  // [9:16] is the sub-list for method output_type
-	2,  // [2:9] is the sub-list for method input_type
+	12, // 9: schedulerpb.SchedulerWorker.RegisterBuilder:input_type -> schedulerpb.RegisterBuilderRequest
+	14, // 10: schedulerpb.SchedulerWorker.ClaimBuild:input_type -> schedulerpb.ClaimBuildRequest
+	16, // 11: schedulerpb.SchedulerWorker.ReportBuildCompleted:input_type -> schedulerpb.ReportBuildCompletedRequest
+	17, // 12: schedulerpb.SchedulerWorker.ReportBuildFailed:input_type -> schedulerpb.ReportBuildFailedRequest
+	2,  // 13: schedulerpb.SchedulerWorker.RegisterWorker:output_type -> schedulerpb.RegisterWorkerResponse
+	4,  // 14: schedulerpb.SchedulerWorker.Heartbeat:output_type -> schedulerpb.HeartbeatResponse
+	6,  // 15: schedulerpb.SchedulerWorker.AssignTask:output_type -> schedulerpb.TaskAssignment
+	18, // 16: schedulerpb.SchedulerWorker.ReportStarted:output_type -> schedulerpb.Empty
+	18, // 17: schedulerpb.SchedulerWorker.ReportCompleted:output_type -> schedulerpb.Empty
+	18, // 18: schedulerpb.SchedulerWorker.ReportFailed:output_type -> schedulerpb.Empty
+	11, // 19: schedulerpb.SchedulerWorker.RenewLease:output_type -> schedulerpb.RenewLeaseResponse
+	13, // 20: schedulerpb.SchedulerWorker.RegisterBuilder:output_type -> schedulerpb.RegisterBuilderResponse
+	15, // 21: schedulerpb.SchedulerWorker.ClaimBuild:output_type -> schedulerpb.BuildAssignment
+	18, // 22: schedulerpb.SchedulerWorker.ReportBuildCompleted:output_type -> schedulerpb.Empty
+	18, // 23: schedulerpb.SchedulerWorker.ReportBuildFailed:output_type -> schedulerpb.Empty
+	13, // [13:24] is the sub-list for method output_type
+	2,  // [2:13] is the sub-list for method input_type
 	2,  // [2:2] is the sub-list for extension type_name
 	2,  // [2:2] is the sub-list for extension extendee
 	0,  // [0:2] is the sub-list for field type_name
 }
 
-func init() { file_scheduler_proto_init() }
-func file_scheduler_proto_init() {
-	if File_scheduler_proto != nil {
+func init() { file_api_proto_scheduler_proto_init() }
+func file_api_proto_scheduler_proto_init() {
+	if File_api_proto_scheduler_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scheduler_proto_rawDesc), len(file_scheduler_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_scheduler_proto_rawDesc), len(file_api_proto_scheduler_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_scheduler_proto_goTypes,
-		DependencyIndexes: file_scheduler_proto_depIdxs,
-		MessageInfos:      file_scheduler_proto_msgTypes,
+		GoTypes:           file_api_proto_scheduler_proto_goTypes,
+		DependencyIndexes: file_api_proto_scheduler_proto_depIdxs,
+		MessageInfos:      file_api_proto_scheduler_proto_msgTypes,
 	}.Build()
-	File_scheduler_proto = out.File
-	file_scheduler_proto_goTypes = nil
-	file_scheduler_proto_depIdxs = nil
+	File_api_proto_scheduler_proto = out.File
+	file_api_proto_scheduler_proto_goTypes = nil
+	file_api_proto_scheduler_proto_depIdxs = nil
 }
