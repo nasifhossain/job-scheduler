@@ -94,7 +94,14 @@ func (r *Runner) RunBinary(ctx context.Context, imageName string, binary []byte,
 	const binaryPath = "/task-bin"
 	resp, err := r.cli.ContainerCreate(ctx, &container.Config{
 		Image: imageName,
-		Cmd:   []string{binaryPath},
+		// Entrypoint is set explicitly rather than left to the image's own
+		// default. Cmd alone only replaces CMD — on an image with a baked-in
+		// ENTRYPOINT (e.g. a generator exec image like GraalVM's
+		// native-image-community, whose default ENTRYPOINT is native-image
+		// itself), Cmd would be appended as an argument to that instead of
+		// actually running the binary. Overriding Entrypoint forces this to
+		// run exactly the binary, regardless of what the image assumes.
+		Entrypoint: []string{binaryPath},
 	}, &container.HostConfig{
 		Resources: resources(cpuMillis, memoryMB),
 	}, nil, nil, "")

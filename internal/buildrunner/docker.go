@@ -72,7 +72,18 @@ var languages = map[string]langSpec{
 		execImage:  "ghcr.io/graalvm/native-image-community:21",
 		sourcePath: "/src/Main.java",
 		outputPath: "/out/bin",
-		command:    "mkdir -p /out /classes && javac /src/Main.java -d /classes && native-image -cp /classes Main /out/bin",
+		// javac only requires the filename to match the class name for a
+		// *public* class, and native-image needs the exact class name
+		// regardless — so this can't just hardcode "Main" the way the
+		// source path does. Instead: extract whatever class name the
+		// uploaded source actually declares, rename the file to match (safe
+		// even if it's already right), then use that name for both javac
+		// and native-image.
+		command: "mkdir -p /out /classes " +
+			"&& CLASS=$(grep -oE '(public[[:space:]]+)?class[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' /src/Main.java | tail -1 | awk '{print $NF}') " +
+			"&& mv /src/Main.java /src/$CLASS.java " +
+			"&& javac /src/$CLASS.java -d /classes " +
+			"&& native-image -cp /classes $CLASS /out/bin",
 	},
 	"python": {
 		image:      "python:3.12-slim",
@@ -153,7 +164,15 @@ func (r *Runner) Build(ctx context.Context, language string, source []byte) (*Re
 	command := strings.ReplaceAll(spec.command, "{{ARCH}}", nodeArch(r.platform))
 	resp, err := r.cli.ContainerCreate(ctx, &container.Config{
 		Image: spec.image,
-		Cmd:   []string{"sh", "-c", command},
+		// Entrypoint is set explicitly, not left to the image's own default
+		// — Cmd alone only replaces CMD, so on an image with a baked-in
+		// ENTRYPOINT (e.g. GraalVM's native-image-community, which defaults
+		// to running native-image itself), "sh -c <command>" would be
+		// appended as arguments to that instead of actually running a
+		// shell. Overriding Entrypoint here forces this to run as a plain
+		// shell command regardless of what any given build image assumes.
+		Entrypoint: []string{"sh", "-c"},
+		Cmd:        []string{command},
 	}, nil, nil, nil, "")
 	if err != nil {
 		return nil, fmt.Errorf("create container: %w", err)
