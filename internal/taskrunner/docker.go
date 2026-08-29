@@ -15,6 +15,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/client"
+	"github.com/docker/docker/errdefs"
 	"github.com/docker/docker/pkg/stdcopy"
 )
 
@@ -128,7 +129,17 @@ func (r *Runner) RunBinary(ctx context.Context, imageName string, binary []byte,
 	return r.startWaitCollect(ctx, containerID)
 }
 
+// pull fetches imageName only if it isn't already present locally — every
+// task run otherwise re-pulls its image (the default alpine, or whatever a
+// task/build declares), which is pure overhead once the daemon already has
+// it cached.
 func (r *Runner) pull(ctx context.Context, imageName string) error {
+	if _, err := r.cli.ImageInspect(ctx, imageName); err == nil {
+		return nil
+	} else if !errdefs.IsNotFound(err) {
+		return fmt.Errorf("inspect image %s: %w", imageName, err)
+	}
+
 	pullReader, err := r.cli.ImagePull(ctx, imageName, image.PullOptions{})
 	if err != nil {
 		return fmt.Errorf("pull image %s: %w", imageName, err)

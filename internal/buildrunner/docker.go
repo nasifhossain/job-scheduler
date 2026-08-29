@@ -17,6 +17,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/client"
+	"github.com/docker/docker/errdefs"
 	"github.com/docker/docker/pkg/stdcopy"
 )
 
@@ -224,13 +225,37 @@ func nodeArch(platform string) string {
 	}
 }
 
+// pull fetches imageName only if it isn't already cached locally for the
+// runner's target platform — every build otherwise re-pulls its toolchain
+// image, pure overhead once the daemon already has it. The architecture
+// check (not just presence) matters here specifically because, unlike
+// taskrunner, this always requests a pinned platform: a same-named image
+// cached for the wrong arch (e.g. pulled manually for local testing) would
+// otherwise be silently treated as good enough.
 func (r *Runner) pull(ctx context.Context, imageName string) error {
+	if inspect, err := r.cli.ImageInspect(ctx, imageName); err == nil {
+		if inspect.Architecture == archOf(r.platform) {
+			return nil
+		}
+	} else if !errdefs.IsNotFound(err) {
+		return fmt.Errorf("inspect image %s: %w", imageName, err)
+	}
+
 	pullReader, err := r.cli.ImagePull(ctx, imageName, image.PullOptions{Platform: r.platform})
 	if err != nil {
 		return fmt.Errorf("pull image %s: %w", imageName, err)
 	}
 	_, _ = io.Copy(io.Discard, pullReader)
 	return pullReader.Close()
+}
+
+// archOf extracts the arch component from a Docker platform string (e.g.
+// "linux/arm64" -> "arm64"), matching what ImageInspect reports.
+func archOf(platform string) string {
+	if i := strings.LastIndex(platform, "/"); i >= 0 {
+		return platform[i+1:]
+	}
+	return platform
 }
 
 // startWaitCollect starts an already-created container, waits for it to
