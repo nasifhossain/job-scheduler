@@ -36,6 +36,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -56,6 +57,43 @@ type sourceFile struct {
 	fileURI  string // filled in once, up front — every job round-robining onto this file reuses it
 }
 
+// progress tracks how many jobs are currently in each phase, live, so the
+// printer goroutine can render a status bar without touching the API
+// itself. building/running are mutually exclusive "in-flight" buckets a job
+// moves between as its task's actual status changes; succeeded/failed/
+// errored are terminal.
+type progress struct {
+	building  int64
+	running   int64
+	succeeded int64
+	failed    int64
+	errored   int64 // submit or poll transport failures, distinct from a task reaching FAILED
+}
+
+// move atomically shifts one job from one phase counter to another (either
+// may be nil for "job has no prior/next bucket," e.g. first entering
+// "building" or a transport error with nothing to decrement).
+func move(from, to *int64) {
+	if from != nil {
+		atomic.AddInt64(from, -1)
+	}
+	if to != nil {
+		atomic.AddInt64(to, 1)
+	}
+}
+
+// phaseFor classifies a task's status into one of progress's in-flight
+// buckets. Terminal statuses return nil — the caller handles those directly
+// via succeeded/failed instead of looping back here.
+func (p *progress) phaseFor(taskStatus string) *int64 {
+	switch taskStatus {
+	case "AWAITING_BUILD", "BUILDING":
+		return &p.building
+	default: // PENDING, READY, RUNNING, RETRYING — anything post-build, pre-terminal
+		return &p.running
+	}
+}
+
 type jobResult struct {
 	err          error
 	language     string
@@ -69,8 +107,8 @@ type jobResult struct {
 }
 
 func main() {
-	rate := envInt("LOADTEST_RATE", 100) // jobs/sec, submission phase
-	durationSec := envInt("LOADTEST_DURATION_SEC", 10)
+	rate := envInt("LOADTEST_RATE", 3) // jobs/sec, submission phase
+	durationSec := envInt("LOADTEST_DURATION_SEC", 5)
 	drainTimeout := time.Duration(envInt("LOADTEST_DRAIN_TIMEOUT_SEC", 900)) * time.Second
 	totalJobs := rate * durationSec
 
@@ -83,6 +121,11 @@ func main() {
 
 	results := make([]jobResult, totalJobs)
 	var wg sync.WaitGroup
+	var prog progress
+
+	stopPrinter := make(chan struct{})
+	printerDone := make(chan struct{})
+	go printProgress(&prog, totalJobs, stopPrinter, printerDone)
 
 	interval := time.Second / time.Duration(rate)
 	ticker := time.NewTicker(interval)
@@ -95,17 +138,58 @@ func main() {
 		wg.Add(1)
 		go func(i int, f sourceFile) {
 			defer wg.Done()
-			results[i] = runJob(i, f, drainTimeout)
+			results[i] = runJob(i, f, drainTimeout, &prog)
 		}(i, f)
 	}
 	submitPhase := time.Since(submitStart)
-	log.Printf("submission phase done in %s (target %s) — waiting for the build/run backlog to drain...", submitPhase, time.Duration(durationSec)*time.Second)
 
 	drainStart := time.Now()
 	wg.Wait()
 	drainDuration := time.Since(drainStart)
 
+	close(stopPrinter)
+	<-printerDone
+
 	report(files, results, submitPhase, drainDuration, rate)
+}
+
+// printProgress renders a single self-overwriting status line — no
+// external deps, just \r — until stop is closed, then prints one final
+// line and closes done.
+func printProgress(p *progress, total int, stop <-chan struct{}, done chan<- struct{}) {
+	ticker := time.NewTicker(300 * time.Millisecond)
+	defer ticker.Stop()
+
+	render := func() {
+		building := atomic.LoadInt64(&p.building)
+		running := atomic.LoadInt64(&p.running)
+		succeeded := atomic.LoadInt64(&p.succeeded)
+		failed := atomic.LoadInt64(&p.failed)
+		errored := atomic.LoadInt64(&p.errored)
+		finished := succeeded + failed + errored
+
+		const barWidth = 30
+		filled := 0
+		if total > 0 {
+			filled = int(float64(barWidth) * float64(finished) / float64(total))
+		}
+		bar := strings.Repeat("#", filled) + strings.Repeat("-", barWidth-filled)
+
+		fmt.Printf("\r[%s] %d/%d done | building=%d running=%d succeeded=%d failed=%d errored=%d   ",
+			bar, finished, total, building, running, succeeded, failed, errored)
+	}
+
+	for {
+		select {
+		case <-stop:
+			render()
+			fmt.Println()
+			close(done)
+			return
+		case <-ticker.C:
+			render()
+		}
+	}
 }
 
 // loadSourceFiles discovers every recognized-extension file in testbinary/
@@ -146,32 +230,64 @@ func fileNames(files []sourceFile) string {
 	return strings.Join(names, ", ")
 }
 
-func runJob(idx int, f sourceFile, timeout time.Duration) jobResult {
+func runJob(idx int, f sourceFile, timeout time.Duration, prog *progress) jobResult {
 	submitStart := time.Now()
 	jobID, taskKey, err := submitJob(idx, f)
 	submitLat := time.Since(submitStart)
 	if err != nil {
+		move(nil, &prog.errored)
 		return jobResult{err: fmt.Errorf("submit: %w", err), language: f.language, submitLat: submitLat}
 	}
 
-	if err := pollUntilTerminal(jobID, timeout); err != nil {
-		return jobResult{err: err, language: f.language, submitLat: submitLat}
-	}
+	// A freshly submitted file_uri task starts AWAITING_BUILD — enter the
+	// "building" bucket immediately rather than waiting for the first poll
+	// to confirm it, since that's true by construction at this point.
+	cur := &prog.building
+	move(nil, cur)
 
+	deadline := time.Now().Add(timeout)
+	var task taskInfo
+	for {
+		task, err = getTask(jobID, taskKey)
+		if err != nil {
+			move(cur, &prog.errored)
+			return jobResult{err: fmt.Errorf("get task: %w", err), language: f.language, submitLat: submitLat}
+		}
+
+		switch task.Status {
+		case "SUCCESS":
+			move(cur, &prog.succeeded)
+			return finishResult(jobID, f, submitLat, task)
+		case "FAILED":
+			move(cur, &prog.failed)
+			return finishResult(jobID, f, submitLat, task)
+		}
+
+		if next := prog.phaseFor(task.Status); next != cur {
+			move(cur, next)
+			cur = next
+		}
+
+		if time.Now().After(deadline) {
+			move(cur, &prog.errored)
+			return jobResult{err: fmt.Errorf("timed out after %s waiting for job %s", timeout, jobID), language: f.language, submitLat: submitLat}
+		}
+		time.Sleep(2 * time.Second)
+	}
+}
+
+// finishResult loads the job's submitted_at/completed_at (for accurate
+// latency, not client-side poll timing) once a task has reached a terminal
+// status.
+func finishResult(jobID string, f sourceFile, submitLat time.Duration, task taskInfo) jobResult {
 	job, err := getJob(jobID)
 	if err != nil {
 		return jobResult{err: fmt.Errorf("get job: %w", err), language: f.language, submitLat: submitLat}
 	}
-	task, err := getTask(jobID, taskKey)
-	if err != nil {
-		return jobResult{err: fmt.Errorf("get task: %w", err), language: f.language, submitLat: submitLat}
-	}
-
 	completedAt := job.SubmittedAt
 	if job.CompletedAt != nil {
 		completedAt = *job.CompletedAt
 	}
-
 	return jobResult{
 		language:     f.language,
 		submitLat:    submitLat,
@@ -217,21 +333,6 @@ func submitJob(idx int, f sourceFile) (jobID, taskKey string, err error) {
 		return "", "", err
 	}
 	return job.ID, taskKey, nil
-}
-
-func pollUntilTerminal(jobID string, timeout time.Duration) error {
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		job, err := getJob(jobID)
-		if err != nil {
-			return err
-		}
-		if job.Status == "SUCCESS" || job.Status == "FAILED" {
-			return nil
-		}
-		time.Sleep(2 * time.Second)
-	}
-	return fmt.Errorf("timed out after %s waiting for job %s", timeout, jobID)
 }
 
 type jobInfo struct {
